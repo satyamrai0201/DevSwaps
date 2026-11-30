@@ -30,10 +30,25 @@ const app = express();
 const server = http.createServer(app);
 
 const PORT = Number(process.env.PORT) || 5001;
-const FRONTEND_URL = process.env.FRONTEND_URL || 'http://127.0.0.1:5173';
-const allowedOrigins = [FRONTEND_URL];
+const isVercel = process.env.VERCEL === '1';
+const vercelOrigins = [process.env.VERCEL_URL, process.env.VERCEL_PROJECT_PRODUCTION_URL]
+  .filter(Boolean)
+  .map(value => value.startsWith('http') ? new URL(value).origin : `https://${value}`);
+const FRONTEND_URL = process.env.FRONTEND_URL || vercelOrigins[0] || 'http://127.0.0.1:5173';
+const allowedOrigins = [...new Set([FRONTEND_URL, ...vercelOrigins])];
 if (process.env.NODE_ENV !== 'production') {
   allowedOrigins.push('http://localhost:5173', 'http://127.0.0.1:5173');
+}
+
+let databaseReady;
+function initializeDatabase() {
+  if (!databaseReady) {
+    databaseReady = connectDB().catch(error => {
+      databaseReady = null;
+      throw error;
+    });
+  }
+  return databaseReady;
 }
 
 // Setup Security Headers
@@ -52,6 +67,11 @@ app.use(cors({
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true, limit: '64kb', parameterLimit: 100 }));
 
+// Vercel functions are invoked on demand, so initialize Supabase once per warm instance.
+app.use((req, res, next) => {
+  initializeDatabase().then(() => next()).catch(next);
+});
+
 // Global Rate Limiting: 250 requests per 15 minutes per IP
 const limiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -64,6 +84,7 @@ app.use('/api/', limiter);
 
 // Socket.io Real-time connection
 const io = new Server(server, {
+  path: isVercel ? '/api/socket.io' : '/socket.io',
   maxHttpBufferSize: 1e6,
   cors: {
     origin: allowedOrigins,
@@ -74,6 +95,7 @@ const io = new Server(server, {
 
 io.use(async (socket, next) => {
   try {
+    await initializeDatabase();
     const token = socket.handshake.auth?.token;
     if (!token) return next(new Error('Authentication required'));
     const session = await getSession(token);
@@ -120,7 +142,7 @@ io.on('connection', (socket) => {
   });
 });
 
-// Yjs WebSocket Server on /yjs
+// Yjs WebSocket Server on /yjs (rewritten to /api/yjs for Vercel Functions).
 const yWss = new WebSocket.Server({ noServer: true });
 yWss.on('connection', (conn, req) => {
   setupWSConnection(conn, req);
@@ -129,10 +151,12 @@ yWss.on('connection', (conn, req) => {
 // Handle HTTP Upgrade for Yjs WebSocket and Socket.io
 server.on('upgrade', async (request, socket, head) => {
   const url = new URL(request.url, 'http://localhost');
-  if (!url.pathname.startsWith('/yjs/')) return; // Socket.io handles its own upgrades.
+  const yjsPath = isVercel ? '/api/yjs/' : '/yjs/';
+  if (!url.pathname.startsWith(yjsPath)) return; // Socket.io handles its own upgrades.
   try {
+    await initializeDatabase();
     const token = url.searchParams.get('token');
-    const roomId = decodeURIComponent(url.pathname.slice('/yjs/'.length));
+    const roomId = decodeURIComponent(url.pathname.slice(yjsPath.length));
     if (!token || !roomId) throw new Error('Missing room credentials');
     const appSession = await getSession(token);
     if (!appSession) throw new Error('Invalid session');
@@ -191,7 +215,7 @@ app.use((err, req, res, next) => {
 
 // Start Server
 async function start() {
-  await connectDB();
+  await initializeDatabase();
   initSnapshotCron();
 
   server.listen(PORT, () => {
@@ -200,10 +224,12 @@ async function start() {
   });
 }
 
-start().catch((error) => {
-  console.error('[Startup Error]', error.message);
-  process.exitCode = 1;
-});
+if (require.main === module) {
+  start().catch((error) => {
+    console.error('[Startup Error]', error.message);
+    process.exitCode = 1;
+  });
+}
 
 for (const signal of ['SIGINT', 'SIGTERM']) {
   process.on(signal, () => {
@@ -212,4 +238,4 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
   });
 }
 
-module.exports = { app, server };
+module.exports = { app, server, io, initializeDatabase };

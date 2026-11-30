@@ -18,7 +18,10 @@ while IFS= read -r line || [[ -n "$line" ]]; do
   [[ "$line" == *=* ]] || { echo "Invalid env line: $line" >&2; exit 1; }
   key="${line%%=*}"
   value="${line#*=}"
-  [[ "$key" == VITE_* ]] || { echo "Refusing non-public variable: $key" >&2; exit 1; }
+  case "$key" in
+    GOOGLE_CLIENT_ID|SUPABASE_URL|SUPABASE_SECRET_KEY) ;;
+    *) echo "Refusing unsupported variable: $key" >&2; exit 1 ;;
+  esac
   [[ -n "$value" && "$value" != *replace_me* && "$value" != *example.com* && "$value" != *your-google-client-id* ]] || {
     echo "Fill in a real value for $key in $ENV_FILE first." >&2
     exit 1

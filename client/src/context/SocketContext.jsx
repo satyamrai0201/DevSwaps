@@ -23,7 +23,7 @@ export function SocketProvider({ children }) {
     const s = io(apiOrigin, {
       path: '/socket.io',
       auth: { token },
-      reconnectionAttempts: 5,
+      reconnectionAttempts: Infinity,
       reconnectionDelay: 1000
     });
 

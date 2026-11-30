@@ -11,7 +11,7 @@ DevSwap helps computer science students verify coding skills, find peer teachers
 
 ## Local development
 
-1. Create a Supabase project. In the SQL Editor, run [`supabase/migrations/202611290001_initial_schema.sql`](supabase/migrations/202611290001_initial_schema.sql), [`supabase/migrations/202611290002_google_direct_sessions.sql`](supabase/migrations/202611290002_google_direct_sessions.sql), and [`supabase/migrations/202611300003_growth_and_projects.sql`](supabase/migrations/202611300003_growth_and_projects.sql) in order.
+1. Create a Supabase project. In the SQL Editor, run [`supabase/migrations/202611290001_initial_schema.sql`](supabase/migrations/202611290001_initial_schema.sql), [`supabase/migrations/202611290002_google_direct_sessions.sql`](supabase/migrations/202611290002_google_direct_sessions.sql), and [`supabase/migrations/202611300003_growth_and_projects.sql`](supabase/migrations/202611300003_growth_and_projects.sql) in order. Skip any migration you already applied.
 2. In Google Cloud, create a Web application OAuth client. Add your local app origin `http://127.0.0.1:5173` and deployed frontend origin under **Authorized JavaScript origins**. This app signs in with Google's popup credential flow, so it does not use the old Supabase callback URL or need a Google client secret. In Supabase Authentication → Providers, disable Google; Supabase is now only the database.
 3. Copy `server/.env.example` to `server/.env`. Fill in the Supabase project URL, its server-only secret key, and your Google Client ID. Leave `FRONTEND_URL` as localhost for local development.
 4. Copy `client/.env.example` to `client/.env` and put the same Google Client ID in it. The Client ID is public; do not put a Google Client Secret in the client file.
@@ -42,18 +42,23 @@ It assigns stable profile IDs, preserves existing related records, and can be re
 
 For local development, use `server/.env` and `client/.env`. Their `.example` templates are safe to commit; real `.env` files are ignored by Git.
 
-For Vercel, copy `.env.vercel.example` to `.env.vercel` and fill in these two browser values:
+### Deploy the complete app on Vercel
 
-```text
-VITE_GOOGLE_CLIENT_ID=your-google-client-id.apps.googleusercontent.com
-VITE_API_URL=https://your-api-host.example.com/api
-```
+The root `vercel.json` builds the Vite client, serves the Express API as a Vercel Function, and routes the Socket.IO and Yjs WebSocket endpoints through that function. Deploy this as one Vercel project:
 
-After linking this repository to the correct Vercel project with `vercel link`, run `bash scripts/import-vercel-env.sh` to add both values to Production in one command. Pass a different env file and target (`preview` or `development`) as arguments when needed. This only adds environment variables; it does not deploy. `.env.vercel` stays local and ignored by Git; `.env.vercel.example` is the committed template.
+1. In Vercel, choose **Add New → Project** and import `satyamrai0201/DevSwaps`.
+2. Keep the **Root Directory** at the repository root (`.`), not `client`. Let the checked-in `vercel.json` control install, build, output, and API routing.
+3. Add these three variables under **Settings → Environment Variables** for **Production**:
 
-The Google Client ID is public. Never add `SUPABASE_SECRET_KEY` to Vercel or any `VITE_*` variable.
+   - `SUPABASE_URL` — Supabase project URL
+   - `SUPABASE_SECRET_KEY` — Supabase server secret key
+   - `GOOGLE_CLIENT_ID` — Google OAuth Web client ID
 
-The Express API and Yjs WebSocket server need a persistent Node host. Set all four values from `server/.env.example` in that host's private environment settings. `FRONTEND_URL` means the exact website origin allowed to call the API. Supabase is used only as the private Postgres database; Google sign-in is handled directly by the app.
+   Vercel provides the deployed origin automatically. The API and frontend use the same origin, so leave `VITE_API_URL` and `FRONTEND_URL` unset. The Google Client ID is public and is intentionally included in the browser build; never use a Google Client Secret or expose `SUPABASE_SECRET_KEY` through a `VITE_*` variable.
+4. Select **Deploy**. Add the resulting `https://<project>.vercel.app` origin to the Google OAuth client's **Authorized JavaScript origins**. This app uses Google's popup sign-in flow, so no redirect URI is needed.
+5. Check `https://<project>.vercel.app/api/health`, then test Google sign-in and the student/recruiter flows.
+
+Supabase remains the database service; it is not an additional app hosting platform. Vercel WebSocket support is currently in public beta. Connections have a maximum duration and reconnect; Yjs room state is in function memory, so use a shared realtime store before scaling concurrent collaboration across multiple function instances.
 
 ## Product areas
 

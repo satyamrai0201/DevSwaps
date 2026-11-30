@@ -196,7 +196,7 @@ export default function SessionRoomPage() {
       // Connect to local Yjs WebSocket endpoint
       const apiOrigin = import.meta.env.VITE_API_URL
         ? new URL(import.meta.env.VITE_API_URL).origin
-        : 'http://127.0.0.1:5001';
+        : window.location.origin;
       const wsUrl = `${apiOrigin.replace(/^http/, 'ws')}/yjs`;
       const provider = new WebsocketProvider(wsUrl, session.roomId, ydoc, { params: { token } });
       providerRef.current = provider;

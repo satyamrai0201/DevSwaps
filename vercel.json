@@ -1,0 +1,16 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "installCommand": "npm install --prefix server --omit=dev && npm install --prefix client",
+  "buildCommand": "npm run build",
+  "outputDirectory": "client/dist",
+  "functions": {
+    "api/[...path].js": {
+      "maxDuration": 300
+    }
+  },
+  "rewrites": [
+    { "source": "/socket.io/:path*", "destination": "/api/socket.io/:path*" },
+    { "source": "/yjs/:path*", "destination": "/api/yjs/:path*" },
+    { "source": "/(.*)", "destination": "/index.html" }
+  ]
+}
