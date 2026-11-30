@@ -1,3 +1,8 @@
-// Vercel invokes the exported Node HTTP server for both API requests and
-// WebSocket upgrades routed through the project-level rewrites.
-module.exports = require('../server/server').server;
+// Vercel Functions expect a request handler, not a raw Node HTTP Server
+// instance. Forward each invocation through the Express request listener so
+// the same API routes and middleware run in production.
+const { server } = require('../server/server');
+
+module.exports = (req, res) => {
+  server.emit('request', req, res);
+};
