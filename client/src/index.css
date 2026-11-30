@@ -1,0 +1,104 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@media print {
+  body { background: white !important; color: #111 !important; }
+  nav, header, button, a[href^="/"], .no-print { display: none !important; }
+  main, section, article { box-shadow: none !important; border-color: #ddd !important; }
+  * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+}
+
+@layer base {
+  body {
+    background-color: #E5E7EB;
+    color: #0A0A0A;
+    font-family: 'Plus Jakarta Sans', 'Manrope', system-ui, sans-serif;
+  }
+}
+
+@keyframes float {
+  0% {
+    transform: translateY(0px) rotate(var(--chip-rot, 0deg));
+  }
+  100% {
+    transform: translateY(-8px) rotate(var(--chip-rot, 0deg));
+  }
+}
+
+.animate-float {
+  animation: float 3.5s ease-in-out infinite alternate;
+}
+
+/* Wollo Grain Texture Overlay */
+.wollo-grain {
+  position: relative;
+}
+.wollo-grain::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.055;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+  border-radius: inherit;
+}
+
+/* Custom rounded scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #F3F4F6;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb {
+  background: #D1D5DB;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #9CA3AF;
+}
+
+/* Keep theme overrides after the base layer so dark mode wins consistently. */
+html.dark { color-scheme: dark; }
+html.dark body { background: #0b0e14 !important; color: #e7eaf0 !important; }
+html.dark [class~="bg-[#E5E7EB]"] { background-color: #0b0e14 !important; }
+html.dark [class~="bg-[#F9F9FA]"], html.dark [class~="bg-[#FAFAFB]"], html.dark [class~="bg-[#F3F4F6]"] { background-color: #171b25 !important; }
+html.dark .bg-wollo-bg { background-color: #0b0e14 !important; }
+html.dark .bg-wollo-card, html.dark .bg-wollo-subtle { background-color: #171b25 !important; }
+html.dark .bg-white, html.dark .bg-white\/80 { background-color: #171b25 !important; }
+html.dark .bg-gray-50, html.dark .bg-gray-100, html.dark .bg-gray-200,
+html.dark .bg-slate-50, html.dark .bg-slate-100, html.dark .bg-neutral-50, html.dark .bg-neutral-100 { background-color: #1c2230 !important; }
+html.dark .bg-purple-50, html.dark .bg-purple-50\/60, html.dark .bg-purple-50\/70,
+html.dark .bg-purple-100, html.dark .bg-violet-100 { background-color: #28213b !important; }
+html.dark .bg-orange-50, html.dark .bg-orange-100, html.dark .bg-amber-50, html.dark .bg-amber-100 { background-color: #35271d !important; }
+html.dark .bg-emerald-50, html.dark .bg-emerald-100 { background-color: #193128 !important; }
+html.dark .bg-sky-50, html.dark .bg-sky-100 { background-color: #1a2d3b !important; }
+html.dark .bg-blue-50, html.dark .bg-blue-100 { background-color: #1c2a42 !important; }
+html.dark .bg-pink-50, html.dark .bg-pink-100 { background-color: #382336 !important; }
+html.dark .bg-red-50, html.dark .bg-red-100, html.dark .bg-rose-50, html.dark .bg-rose-100 { background-color: #382126 !important; }
+html.dark [class~="text-[#0A0A0A]"], html.dark .text-gray-900, html.dark .text-gray-800, html.dark .text-gray-700 { color: #e7eaf0 !important; }
+html.dark .text-gray-600, html.dark .text-gray-500 { color: #aab3c2 !important; }
+html.dark .text-gray-400, html.dark .text-slate-400 { color: #9aa5b7 !important; }
+html.dark .text-gray-300, html.dark .text-slate-300 { color: #c3cad6 !important; }
+html.dark .text-emerald-600, html.dark .text-emerald-700, html.dark .text-emerald-800, html.dark .text-emerald-900 { color: #a7f3d0 !important; }
+html.dark .text-purple-600, html.dark .text-purple-700, html.dark .text-purple-800, html.dark .text-purple-900,
+html.dark .text-violet-600, html.dark .text-violet-700, html.dark .text-violet-800, html.dark .text-violet-900 { color: #ddd6fe !important; }
+html.dark .text-orange-600, html.dark .text-orange-700, html.dark .text-orange-800, html.dark .text-amber-600, html.dark .text-amber-700, html.dark .text-amber-800, html.dark .text-amber-900 { color: #fed7aa !important; }
+html.dark .text-sky-600, html.dark .text-sky-700, html.dark .text-sky-800, html.dark .text-blue-600, html.dark .text-blue-700, html.dark .text-blue-800 { color: #bae6fd !important; }
+html.dark .text-pink-700, html.dark .text-pink-800, html.dark .text-pink-900 { color: #fbcfe8 !important; }
+html.dark .text-red-600, html.dark .text-red-700, html.dark .text-red-800, html.dark .text-rose-600, html.dark .text-rose-700, html.dark .text-rose-800 { color: #fecdd3 !important; }
+html.dark [class~="text-[#6C3BFF]"] { color: #b7a2ff !important; }
+/* Keep dark foreground on the bright brand fills used for badges and chips. */
+html.dark [class~="bg-[#F8D448]"][class~="text-[#0A0A0A]"],
+html.dark [class~="bg-[#EE7EB0]"][class~="text-[#0A0A0A]"],
+html.dark [class~="bg-[#F0924D]"][class~="text-[#0A0A0A]"] { color: #111827 !important; }
+html.dark .border-gray-100, html.dark .border-gray-200, html.dark .border-gray-300 { border-color: #303849 !important; }
+html.dark .border-purple-100, html.dark .border-purple-200, html.dark .border-emerald-200, html.dark .border-amber-200, html.dark .border-rose-200 { border-color: #3a4254 !important; }
+html.dark input, html.dark textarea, html.dark select { background-color: #11151d !important; color: #e7eaf0 !important; border-color: #303849 !important; }
+html.dark input::placeholder, html.dark textarea::placeholder { color: #7e899c; }
+html.dark .shadow-wollo, html.dark .shadow-xl, html.dark .shadow-2xl { box-shadow: 0 18px 60px rgba(0,0,0,.36) !important; }
+html.dark ::-webkit-scrollbar-track { background: #11151d; }
+html.dark ::-webkit-scrollbar-thumb { background: #3a4254; }

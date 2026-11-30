@@ -1,0 +1,87 @@
+# ========================================================
+# DevSwap .gitignore
+# ========================================================
+
+# Dependencies
+node_modules/
+*/node_modules/
+*/*/node_modules/
+.pnp
+.pnp.js
+.vercel/
+
+# Large files, binaries & caches (e.g. mongodb-memory-server 100MB+ binaries)
+.cache/
+*/.cache/
+*/*/.cache/
+*.bin
+*.exe
+*.dmg
+*.iso
+*.tar.gz
+*.zip
+*.7z
+mongod*
+mongod-arm64*
+
+# Local Databases & storage
+.data/
+*/.data/
+data/
+db/
+*.sqlite
+*.sqlite3
+*.db
+
+# Environment variables & credentials (examples are safe to commit)
+.env
+.env.*
+!.env.example
+!.env.*.example
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+*.env
+**/.env
+**/.env.*
+!**/.env.example
+!**/.env.*.example
+server/.env
+client/.env
+server/.env.local
+client/.env.local
+
+# Production build outputs
+dist/
+client/dist/
+build/
+out/
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# OS & Editor generated files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.swo
+*.pem
+
+# Test & coverage caches
+coverage/
+.nyc_output/
+.eslintcache
+.vite/

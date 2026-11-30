@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/devswap-mark.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#e5e7eb" />
+    <meta name="description" content="Build a verified coding Skill Passport, learn with peers, and share your strengths with recruiters." />
+    <title>DevSwap — Verified Skills & Peer-Teaching Platform</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script>
+      try {
+        const savedTheme = localStorage.getItem('devswap_theme');
+        if (savedTheme === 'dark') {
+          document.documentElement.classList.add('dark');
+          document.documentElement.style.colorScheme = 'dark';
+          document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#0b0e14');
+        }
+      } catch (_) {}
+    </script>
+  </head>
+  <body class="bg-[#E5E7EB] text-[#0A0A0A] antialiased selection:bg-[#6C3BFF] selection:text-white min-h-screen">
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>

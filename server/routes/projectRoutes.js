@@ -1,0 +1,14 @@
+const express = require('express');
+const auth = require('../middleware/auth');
+const requireRole = require('../middleware/roleCheck');
+const controller = require('../controllers/projectController');
+const router = express.Router();
+router.get('/portfolio', auth, requireRole('STUDENT'), controller.getPortfolio);
+router.post('/portfolio', auth, requireRole('STUDENT'), controller.savePortfolioProject);
+router.put('/portfolio/:id', auth, requireRole('STUDENT'), controller.savePortfolioProject);
+router.delete('/portfolio/:id', auth, requireRole('STUDENT'), controller.deletePortfolioProject);
+router.get('/feed', auth, requireRole('STUDENT'), controller.getProjectFeed);
+router.post('/feed/:id/interest', auth, requireRole('STUDENT'), controller.expressInterest);
+router.get('/invitations', auth, requireRole('STUDENT'), controller.getStudentInvites);
+router.put('/invitations/:id/respond', auth, requireRole('STUDENT'), controller.respondToInvite);
+module.exports = router;
