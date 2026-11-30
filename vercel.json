@@ -4,13 +4,15 @@
   "buildCommand": "npm run build",
   "outputDirectory": "client/dist",
   "functions": {
-    "api/[...path].js": {
+    "api/index.js": {
       "maxDuration": 300
     }
   },
   "rewrites": [
-    { "source": "/socket.io/:path*", "destination": "/api/socket.io/:path*" },
-    { "source": "/yjs/:path*", "destination": "/api/yjs/:path*" },
+    { "source": "/socket.io/:path*", "destination": "/api/index?__devswap_path=socket.io/:path*" },
+    { "source": "/yjs/:path*", "destination": "/api/index?__devswap_path=yjs/:path*" },
+    { "source": "/api", "destination": "/api/index?__devswap_path=" },
+    { "source": "/api/:path*", "destination": "/api/index?__devswap_path=:path*" },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }
