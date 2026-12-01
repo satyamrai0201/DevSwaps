@@ -1,14 +1,16 @@
 import React from 'react';
 import { Navigate, Outlet } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import BrandLogo from './BrandLogo';
 
 export default function ProtectedRoute({ allowedRoles = [] }) {
   const { user, loading } = useAuth();
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#E5E7EB] flex items-center justify-center">
-        <div className="w-8 h-8 border-4 border-[#6C3BFF] border-t-transparent rounded-full animate-spin" />
+      <div className="min-h-screen bg-[var(--surface-page)] flex flex-col gap-4 items-center justify-center">
+        <BrandLogo />
+        <div className="w-7 h-7 border-[3px] border-[var(--brand-primary)] border-t-transparent rounded-full animate-spin" />
       </div>
     );
   }

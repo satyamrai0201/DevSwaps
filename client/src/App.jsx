@@ -5,6 +5,7 @@ import { SocketProvider } from './context/SocketContext';
 import ProtectedRoute from './components/ProtectedRoute';
 import PublicOnlyRoute from './components/PublicOnlyRoute';
 import { ThemeProvider } from './context/ThemeContext';
+import BrandLogo from './components/BrandLogo';
 
 // Pages
 const LandingPage = lazy(() => import('./pages/LandingPage'));
@@ -21,13 +22,14 @@ const RecruiterProfilePage = lazy(() => import('./pages/RecruiterProfilePage'));
 const ProfileSettingsPage = lazy(() => import('./pages/ProfileSettingsPage'));
 const StudentProjectsPage = lazy(() => import('./pages/StudentProjectsPage'));
 const RecruiterProjectsPage = lazy(() => import('./pages/RecruiterProjectsPage'));
+const InterviewsPage = lazy(() => import('./pages/InterviewsPage'));
 
 export default function App() {
   return (
     <BrowserRouter>
       <ThemeProvider><AuthProvider>
         <SocketProvider>
-          <Suspense fallback={<div className="min-h-screen grid place-items-center text-sm text-gray-500">Loading DevSwap…</div>}>
+          <Suspense fallback={<div className="min-h-screen grid place-items-center bg-[var(--surface-page)]"><div className="flex flex-col items-center gap-4"><BrandLogo /><span className="text-sm text-gray-500">Preparing your workspace</span></div></div>}>
           <Routes>
             {/* Public Routes */}
             <Route path="/" element={<LandingPage />} />
@@ -43,6 +45,7 @@ export default function App() {
               <Route path="/matches" element={<FindMatchPage />} />
               <Route path="/sessions" element={<SessionsPage />} />
               <Route path="/session/:id" element={<SessionRoomPage />} />
+              <Route path="/interviews" element={<InterviewsPage />} />
               <Route path="/projects" element={<StudentProjectsPage />} />
             </Route>
 

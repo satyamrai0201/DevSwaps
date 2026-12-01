@@ -3,11 +3,14 @@ const router = express.Router();
 const recruiterController = require('../controllers/recruiterController');
 const auth = require('../middleware/auth');
 const requireRole = require('../middleware/roleCheck');
+const interviews = require('../controllers/interviewController');
 
 // Recruiter-only talent search & shortlisted candidates
 router.use(auth, requireRole('RECRUITER'));
 
 router.get('/search', recruiterController.searchTalent);
+router.get('/interviews', interviews.listRecruiter);
+router.post('/interviews', interviews.create);
 router.get('/shortlists', recruiterController.getShortlists);
 router.post('/shortlists', recruiterController.createShortlist);
 router.put('/shortlists/:id', recruiterController.updateShortlist);

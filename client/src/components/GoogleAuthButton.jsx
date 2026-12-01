@@ -15,7 +15,7 @@ export default function GoogleAuthButton({ role = 'STUDENT' }) {
   useEffect(() => {
     let active = true;
     if (!CLIENT_ID || CLIENT_ID.includes('your-google-client-id')) {
-      setError('Google sign-in is not configured. Add the Google Client ID to the frontend environment.');
+      setError('Google sign-in is not configured. Add the Google Client ID to the app environment.');
       return undefined;
     }
 
@@ -56,7 +56,7 @@ export default function GoogleAuthButton({ role = 'STUDENT' }) {
   return (
     <div className="my-3">
       <div ref={containerRef} className={`flex min-h-11 justify-center transition-opacity ${loading ? 'pointer-events-none opacity-50' : ''}`} />
-      {loading && <p className="mt-2 text-center text-xs text-gray-500">Signing in securely…</p>}
+      {loading && <p className="mt-2 text-center text-xs text-gray-500">Connecting your account…</p>}
       {error && <p role="alert" className="mt-2 text-center text-xs font-medium text-red-600">{error}</p>}
     </div>
   );

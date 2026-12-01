@@ -26,7 +26,8 @@ import {
   Maximize2,
   PlayCircle
 } from 'lucide-react';
-import { getCalendarUrl, getMeetingUrl } from '../services/sessionLinks';
+import { getCalendarUrl, isMeetJoinOpen } from '../services/sessionLinks';
+import { createGoogleMeetEvent } from '../services/googleMeet';
 
 const STARTER_CODE = {
   javascript: `// DevSwap Live Collaborative Session\n// Topic: Two Pointers / Dynamic Programming\n\nfunction maxSubArray(nums) {\n  let maxSum = nums[0];\n  let currentSum = nums[0];\n  \n  for (let i = 1; i < nums.length; i++) {\n    currentSum = Math.max(nums[i], currentSum + nums[i]);\n    maxSum = Math.max(maxSum, currentSum);\n  }\n  \n  return maxSum;\n}\n\nconsole.log("Max Subarray Sum:", maxSubArray([-2,1,-3,4,-1,2,1,-5,4]));\n`,
@@ -95,6 +96,8 @@ export default function SessionRoomPage() {
   const [session, setSession] = useState(null);
   const [loading, setLoading] = useState(true);
   const [sessionError, setSessionError] = useState('');
+  const [meetBusy, setMeetBusy] = useState(false);
+  const [meetMessage, setMeetMessage] = useState('');
   const [language, setLanguage] = useState('javascript');
   const [checklist, setChecklist] = useState([]);
   const [newCheckItem, setNewCheckItem] = useState('');
@@ -141,6 +144,21 @@ export default function SessionRoomPage() {
     }
     loadSession();
   }, [sessionId]);
+
+  // Sockets are best-effort on serverless deployments; refresh durable room state too.
+  useEffect(() => {
+    if (!session || session.status !== 'accepted') return undefined;
+    const refresh = async () => {
+      try {
+        const { data } = await api.get(`/sessions/${sessionId}`);
+        setSession(current => ({ ...current, meetUrl: data.meetUrl || current.meetUrl }));
+        if (data.checklist) setChecklist(data.checklist);
+        if (data.sharedNotes !== undefined) setSharedNotes(data.sharedNotes);
+      } catch { /* Existing room state remains usable during a brief network outage. */ }
+    };
+    const timer = setInterval(refresh, 15000);
+    return () => clearInterval(timer);
+  }, [sessionId, session?.status]);
 
   // Socket room joining and listeners
   useEffect(() => {
@@ -325,19 +343,19 @@ export default function SessionRoomPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#0A0A0A] text-white flex items-center justify-center">
-        <div className="w-10 h-10 border-4 border-[#6C3BFF] border-t-transparent rounded-full animate-spin" />
+      <div className="min-h-screen bg-[var(--surface-inverse)] text-white flex items-center justify-center">
+        <div className="w-10 h-10 border-4 border-[var(--brand-primary)] border-t-transparent rounded-full animate-spin" />
       </div>
     );
   }
 
   if (!session) {
     return (
-      <div className="min-h-screen bg-[#0A0A0A] text-white grid place-items-center p-6">
+      <div className="min-h-screen bg-[var(--surface-inverse)] text-white grid place-items-center p-6">
         <div className="max-w-md text-center">
           <h1 className="text-2xl font-black">Session unavailable</h1>
           <p className="text-sm text-gray-400 mt-2">{sessionError || 'This session could not be found.'}</p>
-          <button onClick={() => navigate('/sessions')} className="mt-5 px-5 py-3 rounded-xl bg-[#6C3BFF] text-sm font-bold">Back to sessions</button>
+          <button onClick={() => navigate('/sessions')} className="mt-5 px-5 py-3 rounded-xl bg-[var(--brand-primary)] text-sm font-bold">Back to sessions</button>
         </div>
       </div>
     );
@@ -345,32 +363,44 @@ export default function SessionRoomPage() {
 
   if (session.status !== 'accepted') {
     return (
-      <div className="min-h-screen bg-[#0A0A0A] text-white grid place-items-center p-6">
+      <div className="min-h-screen bg-[var(--surface-inverse)] text-white grid place-items-center p-6">
         <div className="max-w-md text-center">
           <h1 className="text-2xl font-black">This session has ended</h1>
           <p className="text-sm text-gray-400 mt-2">The live room is available only while a session is active.</p>
-          <button onClick={() => navigate('/sessions')} className="mt-5 px-5 py-3 rounded-xl bg-[#6C3BFF] text-sm font-bold">Back to sessions</button>
+          <button onClick={() => navigate('/sessions')} className="mt-5 px-5 py-3 rounded-xl bg-[var(--brand-primary)] text-sm font-bold">Back to sessions</button>
         </div>
       </div>
     );
   }
 
   const peer = session.fromUser._id === user._id ? session.toUser : session.fromUser;
-  const jitsiRoomUrl = getMeetingUrl(session.roomId, user.name);
   const calendarUrl = getCalendarUrl(session, peer.name);
 
+  const createMeet = async () => {
+    setMeetBusy(true);
+    setMeetMessage('');
+    try {
+      const event = await createGoogleMeetEvent({ title: `DevSwap study session with ${peer.name}`, description: `Peer learning session on ${(session.topicsRequested || []).join(', ')}`, proposedTime: session.proposedTime, attendeeEmail: peer.email });
+      await api.put(`/sessions/${sessionId}/meeting`, event);
+      setSession(current => ({ ...current, meetUrl: event.meetUrl }));
+      setMeetMessage('Google Meet is ready and shared with your peer.');
+    } catch (error) {
+      setMeetMessage(error.response?.data?.message || error.message || 'Google Meet could not be created. Check Calendar access and try again.');
+    } finally { setMeetBusy(false); }
+  };
+
   return (
-    <div className="h-screen w-screen bg-[#0A0A0A] text-white flex flex-col overflow-hidden font-sans select-none">
+    <div className="h-screen w-screen bg-[var(--surface-inverse)] text-white flex flex-col overflow-hidden font-sans select-none">
       {/* Top Session Bar */}
-      <header className="h-14 bg-[#141414] border-b border-white/10 px-4 sm:px-6 flex items-center justify-between flex-shrink-0 z-20">
+      <header className="h-14 bg-[var(--editor-panel)] border-b border-white/10 px-4 sm:px-6 flex items-center justify-between flex-shrink-0 z-20">
         <div className="flex items-center space-x-3">
-          <div className="w-7 h-7 rounded-xl bg-[#6C3BFF] flex items-center justify-center font-black text-xs text-white">
+          <div className="w-7 h-7 rounded-xl bg-[var(--brand-primary)] flex items-center justify-center font-black text-xs text-white">
             DS
           </div>
           <div>
             <div className="flex items-center space-x-2">
               <span className="font-extrabold text-sm text-white">Session Room</span>
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-white/10 text-[#EE7EB0]">
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-white/10 text-[var(--brand-ink)]">
                 Live
               </span>
             </div>
@@ -382,7 +412,7 @@ export default function SessionRoomPage() {
 
         {/* Center Countdown Timer */}
         <div className="flex items-center space-x-2 bg-black/40 px-3.5 py-1.5 rounded-full border border-white/10 text-xs font-mono">
-          <Clock className="w-3.5 h-3.5 text-[#F8D448]" />
+          <Clock className="w-3.5 h-3.5 text-[var(--accent)]" />
           <span className="font-black text-sm text-white">{formatTimer(timeLeft)}</span>
           <button
             onClick={() => setTimerRunning(!timerRunning)}
@@ -400,7 +430,7 @@ export default function SessionRoomPage() {
 
         {/* Right Action: End Session */}
         <div className="flex items-center space-x-3">
-          <span className="hidden sm:inline-flex px-3 py-1.5 rounded-xl bg-emerald-500/15 text-emerald-300 font-bold text-xs items-center gap-1.5"><Video className="w-3.5 h-3.5" /><span>Video is in this room</span></span>
+          {session.meetUrl && isMeetJoinOpen(session.proposedTime) && <a href={session.meetUrl} target="_blank" rel="noreferrer" className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-1.5"><Video className="w-3.5 h-3.5"/><span>Join Google Meet</span></a>}
           {calendarUrl && <a href={calendarUrl} target="_blank" rel="noreferrer" className="hidden sm:flex px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs items-center gap-1.5">
             <CalendarDays className="w-3.5 h-3.5" />
             <span>Calendar</span>
@@ -416,29 +446,26 @@ export default function SessionRoomPage() {
 
       {/* 3-Column Responsive Workstation */}
       <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-0 overflow-hidden">
-        {/* LEFT PANE: JITSI MEET VIDEO (3.5 cols) */}
-        <div className="lg:col-span-3 bg-[#111111] border-r border-white/10 flex flex-col h-full overflow-hidden">
-          <div className="px-4 py-2 bg-[#181818] border-b border-white/10 flex items-center justify-between">
+        {/* LEFT PANE: Google Meet handoff */}
+        <div className="lg:col-span-3 bg-[var(--editor-base)] border-r border-white/10 flex flex-col h-full overflow-hidden">
+          <div className="px-4 py-2 bg-[var(--editor-panel)] border-b border-white/10 flex items-center justify-between">
             <span className="text-xs font-bold text-gray-300 flex items-center space-x-1.5">
-              <Video className="w-3.5 h-3.5 text-[#EE7EB0]" />
-              <span>DevSwap Video Room</span>
+              <Video className="w-3.5 h-3.5 text-[var(--brand-ink)]" />
+              <span>Google Meet</span>
             </span>
             <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
           </div>
 
-          <div className="flex-1 w-full relative bg-black">
-            <iframe
-              src={jitsiRoomUrl}
-              allow="camera; microphone; display-capture; autoplay; clipboard-write"
-              allowFullScreen
-              referrerPolicy="strict-origin-when-cross-origin"
-              className="w-full h-full border-0"
-              title="DevSwap Live Peer Video"
-            />
+          <div className="flex-1 w-full bg-[var(--editor-surface)] p-5 flex flex-col items-center justify-center text-center gap-4">
+            <div className="w-16 h-16 rounded-3xl bg-emerald-500/15 text-emerald-300 grid place-items-center"><Video className="w-8 h-8"/></div>
+            <div><h2 className="text-lg font-bold">Meet your peer face to face</h2><p className="text-xs text-gray-400 mt-2">The meeting link is shared with both participants and added to Google Calendar.</p></div>
+            {session.meetUrl ? (isMeetJoinOpen(session.proposedTime) ? <a href={session.meetUrl} target="_blank" rel="noreferrer" className="rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white px-5 py-3 text-sm font-bold">Join Google Meet</a> : <p className="rounded-xl bg-emerald-500/10 px-4 py-3 text-sm font-semibold text-emerald-200">Meet opens 10 minutes before the scheduled time.</p>) : <button onClick={createMeet} disabled={meetBusy} className="rounded-xl bg-[var(--brand-primary)] hover:bg-violet-500 disabled:opacity-60 text-white px-5 py-3 text-sm font-bold">{meetBusy ? 'Creating secure meeting…' : 'Create Google Meet'}</button>}
+            {meetMessage && <p role="status" className="max-w-sm text-xs text-gray-300">{meetMessage}</p>}
+            {!session.meetUrl && <p className="max-w-sm text-[11px] text-gray-500">Google will ask you to grant Calendar access when you create the meeting. Your session can continue if you skip it.</p>}
           </div>
 
           {/* Peer Quick Card Below Video */}
-          <div className="p-3 bg-[#141414] border-t border-white/10 flex items-center space-x-3">
+          <div className="p-3 bg-[var(--editor-panel)] border-t border-white/10 flex items-center space-x-3">
             <img
               src={peer.avatar || `https://api.dicebear.com/7.x/bottts/svg?seed=${peer.name}`}
               alt={peer.name}
@@ -449,21 +476,21 @@ export default function SessionRoomPage() {
               <span className="text-[10px] text-gray-400 block truncate">{peer.college}</span>
             </div>
             {peer.badges?.some(b => b.id === 'verified_mentor') && (
-              <ShieldCheck className="w-4 h-4 text-[#6C3BFF] flex-shrink-0" title="Verified Mentor" />
+              <ShieldCheck className="w-4 h-4 text-[var(--brand-ink)] flex-shrink-0" title="Verified Mentor" />
             )}
           </div>
         </div>
 
         {/* CENTER PANE: MONACO LIVE CODE EDITOR (6 cols) */}
-        <div className="lg:col-span-6 bg-[#1e1e1e] border-r border-white/10 flex flex-col h-full overflow-hidden">
+        <div className="lg:col-span-6 bg-[var(--editor-surface)] border-r border-white/10 flex flex-col h-full overflow-hidden">
           {/* Editor Header Bar */}
-          <div className="h-10 bg-[#252526] px-4 flex items-center justify-between border-b border-white/10 text-xs flex-shrink-0">
+          <div className="h-10 bg-[var(--editor-header)] px-4 flex items-center justify-between border-b border-white/10 text-xs flex-shrink-0">
             <div className="flex items-center space-x-3">
-              <Code2 className="w-4 h-4 text-[#6C3BFF]" />
+              <Code2 className="w-4 h-4 text-[var(--brand-ink)]" />
               <select
                 value={language}
                 onChange={e => handleLanguageChange(e.target.value)}
-                className="bg-[#1e1e1e] text-gray-200 px-2.5 py-1 rounded-lg border border-white/15 text-xs font-semibold focus:outline-none"
+                className="bg-[var(--editor-surface)] text-gray-200 px-2.5 py-1 rounded-lg border border-white/15 text-xs font-semibold focus:outline-none"
               >
                 <option value="javascript">JavaScript (ES6)</option>
                 <option value="python">Python 3</option>
@@ -477,7 +504,7 @@ export default function SessionRoomPage() {
                 onClick={handleRunCode}
                 disabled={language !== 'javascript'}
                 title={language === 'javascript' ? 'Run JavaScript in an isolated sandbox' : 'Only JavaScript execution is configured'}
-                className="px-3.5 py-1 rounded-lg bg-[#6C3BFF] hover:bg-[#5826ee] disabled:cursor-not-allowed disabled:opacity-50 text-white text-xs font-black flex items-center space-x-1.5 transition-transform active:scale-95 shadow-sm"
+                className="px-3.5 py-1 rounded-lg bg-[var(--brand-primary)] hover:bg-[var(--brand-strong)] disabled:cursor-not-allowed disabled:opacity-50 text-white text-xs font-black flex items-center space-x-1.5 transition-transform active:scale-95 shadow-sm"
               >
                 <PlayCircle className="w-3.5 h-3.5" />
                 <span>Run Code</span>
@@ -504,7 +531,7 @@ export default function SessionRoomPage() {
           </div>
 
           {/* Bottom Execution Console */}
-          <div className="h-28 bg-[#181818] border-t border-white/10 p-3 flex flex-col flex-shrink-0">
+          <div className="h-28 bg-[var(--editor-panel)] border-t border-white/10 p-3 flex flex-col flex-shrink-0">
             <div className="flex items-center justify-between text-[11px] text-gray-400 font-bold mb-1">
               <span>Execution Output & Test Result:</span>
               <button
@@ -521,12 +548,12 @@ export default function SessionRoomPage() {
         </div>
 
         {/* RIGHT PANE: SHARED CHECKLIST & NOTES (3 cols) */}
-        <div className="lg:col-span-3 bg-[#141414] flex flex-col h-full overflow-hidden">
+        <div className="lg:col-span-3 bg-[var(--editor-panel)] flex flex-col h-full overflow-hidden">
           {/* Checklist Section */}
           <div className="flex-1 p-4 border-b border-white/10 flex flex-col overflow-hidden">
             <div className="flex items-center justify-between mb-3">
               <span className="text-xs font-black uppercase tracking-wider text-gray-300 flex items-center space-x-1.5">
-                <ListTodo className="w-3.5 h-3.5 text-[#F8D448]" />
+                <ListTodo className="w-3.5 h-3.5 text-[var(--accent)]" />
                 <span>Session Checklist</span>
               </span>
               <span className="text-[10px] text-gray-400 font-mono">
@@ -542,14 +569,14 @@ export default function SessionRoomPage() {
                   className={`p-2.5 rounded-xl border cursor-pointer transition-colors text-xs flex items-start space-x-2.5 ${
                     item.completed
                       ? 'bg-emerald-950/30 border-emerald-800 text-emerald-300 line-through opacity-70'
-                      : 'bg-[#1c1c1c] border-white/10 text-gray-200 hover:bg-[#252525]'
+                      : 'bg-[var(--editor-panel)] border-white/10 text-gray-200 hover:bg-[var(--editor-header)]'
                   }`}
                 >
                   <input
                     type="checkbox"
                     checked={item.completed}
                     onChange={() => {}}
-                    className="mt-0.5 rounded text-[#6C3BFF]"
+                    className="mt-0.5 rounded text-[var(--brand-ink)]"
                   />
                   <span className="flex-1 select-none">{item.text}</span>
                 </div>
@@ -562,7 +589,7 @@ export default function SessionRoomPage() {
                 value={newCheckItem}
                 onChange={e => setNewCheckItem(e.target.value)}
                 placeholder="Add sub-topic..."
-                className="flex-1 bg-[#1c1c1c] border border-white/15 px-2.5 py-1.5 rounded-lg text-xs text-white focus:outline-none"
+                className="flex-1 bg-[var(--editor-panel)] border border-white/15 px-2.5 py-1.5 rounded-lg text-xs text-white focus:outline-none"
               />
               <button
                 type="submit"
@@ -576,14 +603,14 @@ export default function SessionRoomPage() {
           {/* Shared Notes Section */}
           <div className="h-56 p-4 flex flex-col flex-shrink-0">
             <span className="text-xs font-black uppercase tracking-wider text-gray-300 flex items-center space-x-1.5 mb-2">
-              <FileText className="w-3.5 h-3.5 text-[#EE7EB0]" />
+              <FileText className="w-3.5 h-3.5 text-[var(--brand-ink)]" />
               <span>Shared Notes & Complexity</span>
             </span>
             <textarea
               value={sharedNotes}
               onChange={e => handleNotesChange(e.target.value)}
               placeholder="Jot down time/space complexity, recurrence relation, or follow-up tips..."
-              className="flex-1 bg-[#1c1c1c] border border-white/10 rounded-xl p-2.5 text-xs text-gray-200 resize-none focus:outline-none focus:border-[#6C3BFF]"
+              className="flex-1 bg-[var(--editor-panel)] border border-white/10 rounded-xl p-2.5 text-xs text-gray-200 resize-none focus:outline-none focus:border-[var(--brand-primary)]"
             />
           </div>
         </div>
@@ -591,13 +618,13 @@ export default function SessionRoomPage() {
 
       {/* POST-SESSION RATING MODAL */}
       {showRatingModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fade-in text-[#0A0A0A]">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fade-in text-[var(--color-ink)]">
           <div className="bg-white rounded-4xl max-w-lg w-full p-6 sm:p-8 shadow-2xl border border-gray-100 relative">
             <div className="text-center mb-6">
-              <div className="inline-flex p-3 rounded-2xl bg-[#6C3BFF] text-white mb-2 shadow-sm">
+              <div className="inline-flex p-3 rounded-2xl bg-[var(--brand-primary)] text-white mb-2 shadow-sm">
                 <Star className="w-6 h-6 fill-white" />
               </div>
-              <h3 className="text-2xl font-black text-[#0A0A0A]">Rate Your Peer Teaching Session</h3>
+              <h3 className="text-2xl font-black text-[var(--color-ink)]">Rate Your Peer Teaching Session</h3>
               <p className="text-xs text-gray-500 mt-1">
                 Your ratings update <strong>{peer.name}</strong>'s reputation score and help them earn their Verified Mentor badge.
               </p>
@@ -605,7 +632,7 @@ export default function SessionRoomPage() {
 
             <form onSubmit={handleSubmitRating} className="space-y-4">
               {/* Star Criterion 1: Clarity */}
-              <div className="flex items-center justify-between p-3 rounded-2xl bg-[#F9F9FA]">
+              <div className="flex items-center justify-between p-3 rounded-2xl bg-[var(--surface-muted)]">
                 <div>
                   <span className="text-xs font-bold text-gray-800 block">Teaching Clarity</span>
                   <span className="text-[10px] text-gray-400">Did they explain concepts clearly?</span>
@@ -618,14 +645,14 @@ export default function SessionRoomPage() {
                       onClick={() => setClarity(star)}
                       className="p-1 hover:scale-110 transition-transform"
                     >
-                      <Star className={`w-5 h-5 ${star <= clarity ? 'text-[#F8D448] fill-[#F8D448]' : 'text-gray-300'}`} />
+                      <Star className={`w-5 h-5 ${star <= clarity ? 'text-[var(--accent)] fill-[var(--accent)]' : 'text-gray-300'}`} />
                     </button>
                   ))}
                 </div>
               </div>
 
               {/* Star Criterion 2: Helpfulness */}
-              <div className="flex items-center justify-between p-3 rounded-2xl bg-[#F9F9FA]">
+              <div className="flex items-center justify-between p-3 rounded-2xl bg-[var(--surface-muted)]">
                 <div>
                   <span className="text-xs font-bold text-gray-800 block">Helpfulness & Patience</span>
                   <span className="text-[10px] text-gray-400">Did they guide you through edge cases?</span>
@@ -638,14 +665,14 @@ export default function SessionRoomPage() {
                       onClick={() => setHelpfulness(star)}
                       className="p-1 hover:scale-110 transition-transform"
                     >
-                      <Star className={`w-5 h-5 ${star <= helpfulness ? 'text-[#F8D448] fill-[#F8D448]' : 'text-gray-300'}`} />
+                      <Star className={`w-5 h-5 ${star <= helpfulness ? 'text-[var(--accent)] fill-[var(--accent)]' : 'text-gray-300'}`} />
                     </button>
                   ))}
                 </div>
               </div>
 
               {/* Star Criterion 3: Punctuality */}
-              <div className="flex items-center justify-between p-3 rounded-2xl bg-[#F9F9FA]">
+              <div className="flex items-center justify-between p-3 rounded-2xl bg-[var(--surface-muted)]">
                 <div>
                   <span className="text-xs font-bold text-gray-800 block">Punctuality</span>
                   <span className="text-[10px] text-gray-400">Joined on time and stayed focused?</span>
@@ -658,7 +685,7 @@ export default function SessionRoomPage() {
                       onClick={() => setPunctuality(star)}
                       className="p-1 hover:scale-110 transition-transform"
                     >
-                      <Star className={`w-5 h-5 ${star <= punctuality ? 'text-[#F8D448] fill-[#F8D448]' : 'text-gray-300'}`} />
+                      <Star className={`w-5 h-5 ${star <= punctuality ? 'text-[var(--accent)] fill-[var(--accent)]' : 'text-gray-300'}`} />
                     </button>
                   ))}
                 </div>
@@ -674,14 +701,14 @@ export default function SessionRoomPage() {
                   value={ratingComment}
                   onChange={e => setRatingComment(e.target.value)}
                   placeholder="Share a useful takeaway, a question to revisit, or a next step..."
-                  className="w-full p-3 rounded-2xl bg-[#F9F9FA] border border-gray-200 text-xs font-medium"
+                  className="w-full p-3 rounded-2xl bg-[var(--surface-muted)] border border-gray-200 text-xs font-medium"
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={submittingRating}
-                className="w-full py-3.5 rounded-2xl bg-[#6C3BFF] text-white font-extrabold text-xs hover:bg-[#5826ee] shadow-wollo-pop transition-all disabled:opacity-50 mt-2"
+                className="w-full py-3.5 rounded-2xl bg-[var(--brand-primary)] text-white font-extrabold text-xs hover:bg-[var(--brand-strong)] shadow-wollo-pop transition-all disabled:opacity-50 mt-2"
               >
                 {submittingRating ? 'Submitting & Updating Reputation...' : 'Submit Rating & Return to Dashboard'}
               </button>

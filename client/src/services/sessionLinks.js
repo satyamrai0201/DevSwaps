@@ -11,15 +11,27 @@ function getScheduledStart(proposedTime = {}) {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
-export function getMeetingUrl(roomId, displayName = '') {
-  if (!roomId) return '';
-  const name = encodeURIComponent(String(displayName).slice(0, 80));
-  return `https://meet.jit.si/${encodeURIComponent(roomId)}#userInfo.displayName="${name}"&config.prejoinPageEnabled=false`;
+export function isMeetJoinOpen(proposedTime, leadMinutes = 10) {
+  if (!proposedTime?.date || !proposedTime?.time || !proposedTime?.timezone) return false;
+  const [year, month, day] = proposedTime.date.split('-').map(Number);
+  const [hour, minute] = proposedTime.time.split(':').map(Number);
+  const target = Date.UTC(year, month - 1, day, hour, minute);
+  let start = target;
+  try {
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      const parts = new Intl.DateTimeFormat('en', { timeZone: proposedTime.timezone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(start));
+      const local = Object.fromEntries(parts.map(part => [part.type, Number(part.value)]));
+      const delta = target - Date.UTC(local.year, local.month - 1, local.day, local.hour, local.minute);
+      if (!delta) break;
+      start += delta;
+    }
+  } catch { return false; }
+  return Date.now() >= start - leadMinutes * 60_000;
 }
 
 export function getCalendarUrl(session, peerName) {
   const start = getScheduledStart(session?.proposedTime || {});
-  if (!start || !session?.roomId) return '';
+  if (!start || !session?._id) return '';
   const end = new Date(start.getTime() + 45 * 60 * 1000);
   const timeZone = session.proposedTime?.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
   const roomPageUrl = session._id ? `${window.location.origin}/session/${encodeURIComponent(session._id)}` : window.location.origin;
@@ -27,14 +39,14 @@ export function getCalendarUrl(session, peerName) {
   const details = [
     (session.topicsRequested || []).length ? `Learn: ${session.topicsRequested.join(', ')}` : '',
     (session.topicsOffered || []).length ? `Share: ${session.topicsOffered.join(', ')}` : '',
-    `Open DevSwap to join the in-room video call: ${roomPageUrl}`
+    session.meetUrl ? `Join Google Meet: ${session.meetUrl}` : `Open DevSwap session room: ${roomPageUrl}`
   ].filter(Boolean).join('\n');
   const params = new URLSearchParams({
     action: 'TEMPLATE',
     text: title,
     dates: `${formatCalendarDate(start)}/${formatCalendarDate(end)}`,
     details,
-    location: roomPageUrl,
+    location: session.meetUrl || roomPageUrl,
     ctz: timeZone
   });
   return `https://calendar.google.com/calendar/render?${params.toString()}`;

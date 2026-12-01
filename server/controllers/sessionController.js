@@ -12,6 +12,8 @@ function validateScheduledTime(value) {
   const [year, month, dayOfMonth] = date.split('-').map(Number);
   const checkDate = new Date(Date.UTC(year, month - 1, dayOfMonth));
   if (checkDate.getUTCFullYear() !== year || checkDate.getUTCMonth() !== month - 1 || checkDate.getUTCDate() !== dayOfMonth) return null;
+  const actualDay = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'long' }).format(checkDate);
+  if (day !== actualDay) return null;
   let localParts;
   try {
     localParts = new Intl.DateTimeFormat('en', { timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
@@ -28,14 +30,30 @@ const mapSession = (row, profiles = {}) => ({
   toUser: profiles[row.to_user] || row.to_user,
   topicsOffered: row.topics_offered, topicsRequested: row.topics_requested,
   proposedTime: row.proposed_time, roomId: row.room_id,
+  meetUrl: row.meet_url || '',
   sharedNotes: row.shared_notes, codeSnippet: row.code_snippet,
   completedAt: row.completed_at, createdAt: row.created_at
 });
 
+function validMeetUrl(value) {
+  if (!value) return '';
+  try {
+    const url = new URL(String(value));
+    return url.protocol === 'https:' && url.hostname === 'meet.google.com' && !url.username && !url.password
+      ? url.toString() : '';
+  } catch { return ''; }
+}
+
 async function addNotification(db, userId, type, title, message, data, io) {
-  const notification = throwIfError(await db.from('notifications').insert({ user_id: userId, type, title, message, data }).select('*').single());
-  io?.to(`user_${userId}`).emit('notification:new', notification);
-  return notification;
+  try {
+    const notification = throwIfError(await db.from('notifications').insert({ user_id: userId, type, title, message, data }).select('*').single());
+    io?.to(`user_${userId}`).emit('notification:new', notification);
+    return notification;
+  } catch (error) {
+    // Do not turn a successfully persisted session change into a false failure.
+    console.error('[Session notification]', error.message);
+    return null;
+  }
 }
 
 async function requestSession(req, res) {
@@ -93,7 +111,9 @@ async function respondSession(req, res) {
     if (!['accept', 'decline', 'reschedule'].includes(action)) return res.status(400).json({ message: 'Choose accept, decline, or reschedule' });
     const schedule = action === 'reschedule' ? validateScheduledTime(proposedTime) : (proposedTime ? validateScheduledTime(proposedTime) : null);
     if ((action === 'reschedule' || proposedTime) && !schedule) return res.status(400).json({ message: 'Choose a valid date, time, and time zone' });
-    const updates = action === 'accept' ? { status: 'accepted', ...(proposedTime ? { proposed_time: proposedTime } : {}) }
+    const meetUrl = validMeetUrl(req.body.meetUrl);
+    if (req.body.meetUrl && !meetUrl) return res.status(400).json({ message: 'Meeting links must be secure Google Meet links' });
+    const updates = action === 'accept' ? { status: 'accepted', ...(schedule ? { proposed_time: schedule } : {}), ...(meetUrl ? { meet_url: meetUrl, calendar_event_id: String(req.body.calendarEventId || '').slice(0, 512) } : {}) }
       : action === 'decline' ? { status: 'declined' } : { proposed_time: schedule };
     const updated = throwIfError(await db.from('session_requests').update(updates).eq('id', session.id).select('*').single());
     if (action !== 'reschedule') {
@@ -106,6 +126,30 @@ async function respondSession(req, res) {
   } catch (error) {
     console.error('[RespondSession Error]', error.message);
     return res.status(500).json({ message: 'Failed to update session' });
+  }
+}
+
+async function updateSessionMeeting(req, res) {
+  try {
+    const db = getSupabase();
+    const session = throwIfError(await db.from('session_requests').select('*').eq('id', req.params.id).maybeSingle());
+    if (!session) return res.status(404).json({ message: 'Session not found' });
+    if (![session.from_user, session.to_user].includes(req.user._id)) return res.status(403).json({ message: 'You are not a participant in this session' });
+    if (session.status !== 'accepted') return res.status(409).json({ message: 'Create a Meet link after the session is accepted' });
+    const meetUrl = validMeetUrl(req.body?.meetUrl);
+    if (!meetUrl) return res.status(400).json({ message: 'Add a secure Google Meet link' });
+    if (session.meet_url && session.meet_url !== meetUrl) return res.status(409).json({ message: 'A Google Meet link is already attached to this session' });
+    const updated = throwIfError(await db.from('session_requests').update({
+      meet_url: meetUrl,
+      calendar_event_id: String(req.body?.calendarEventId || '').slice(0, 512)
+    }).eq('id', session.id).select('*').single());
+    const peerId = session.from_user === req.user._id ? session.to_user : session.from_user;
+    await addNotification(db, peerId, 'SESSION_MEET_READY', 'Your Google Meet is ready', `${req.user.name} added a Google Meet link to your session.`, { sessionId: session.id, roomId: session.room_id }, req.app.get('io'));
+    req.app.get('io')?.to(`room_${session.room_id}`).emit('session:meeting', { meetUrl });
+    return res.json({ message: 'Google Meet link saved', session: mapSession(updated) });
+  } catch (error) {
+    console.error('[UpdateSessionMeeting Error]', error.message);
+    return res.status(500).json({ message: 'Could not save the Google Meet link' });
   }
 }
 
@@ -183,4 +227,4 @@ async function completeSession(req, res) {
   }
 }
 
-module.exports = { requestSession, respondSession, getMySessions, getSessionById, updateRoomState, completeSession };
+module.exports = { requestSession, respondSession, getMySessions, getSessionById, updateSessionMeeting, updateRoomState, completeSession };

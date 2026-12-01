@@ -22,6 +22,7 @@ const sessionRoutes = require('./routes/sessionRoutes');
 const ratingRoutes = require('./routes/ratingRoutes');
 const recruiterRoutes = require('./routes/recruiterRoutes');
 const notificationRoutes = require('./routes/notificationRoutes');
+const interviewRoutes = require('./routes/interviewRoutes');
 const statsRoutes = require('./routes/statsRoutes');
 const activityRoutes = require('./routes/activityRoutes');
 const projectRoutes = require('./routes/projectRoutes');
@@ -53,7 +54,7 @@ function initializeDatabase() {
 
 // Setup Security Headers
 app.use(helmet({
-  contentSecurityPolicy: false, // Allows Jitsi iframe & CDN avatars
+  contentSecurityPolicy: false, // The app currently relies on third-party avatar and editor assets.
   crossOriginEmbedderPolicy: false
 }));
 
@@ -181,6 +182,7 @@ app.use('/api/sessions', sessionRoutes);
 app.use('/api/ratings', ratingRoutes);
 app.use('/api/recruiter', recruiterRoutes);
 app.use('/api/notifications', notificationRoutes);
+app.use('/api/interviews', interviewRoutes);
 app.use('/api/stats', statsRoutes);
 app.use('/api/activity', activityRoutes);
 app.use('/api/projects', projectRoutes);

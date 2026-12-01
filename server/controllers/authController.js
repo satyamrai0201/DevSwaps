@@ -21,7 +21,9 @@ async function googleSignIn(req, res) {
     const roleValue = String(req.body.role || 'STUDENT').toUpperCase();
     const requestedRole = ALLOWED_ROLES.has(roleValue) ? roleValue : 'STUDENT';
     if (profile) {
-      const updates = { google_sub: identity.sub, role: requestedRole };
+      // An existing Google identity keeps its persisted workspace role. The
+      // role selector is only used when creating the account.
+      const updates = { google_sub: identity.sub };
       if (!profile.name || profile.name === profile.email.split('@')[0]) updates.name = identity.name;
       if (!profile.avatar) updates.avatar = identity.avatar;
       profile = throwIfError(await db.from('profiles').update(updates).eq('id', profile.id).select('*').single());
