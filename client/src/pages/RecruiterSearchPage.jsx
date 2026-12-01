@@ -5,7 +5,6 @@ import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import {
   Search,
-  Filter,
   ShieldCheck,
   TrendingUp,
   Bookmark,
@@ -35,13 +34,14 @@ export default function RecruiterSearchPage() {
 
   // Filters
   const [searchQuery, setSearchQuery] = useState('');
-  const [minScore, setMinScore] = useState(60);
+  const [minScore, setMinScore] = useState(0);
   const [selectedTopics, setSelectedTopics] = useState([]);
   const [minReputation, setMinReputation] = useState(0);
   const [verifiedMentorOnly, setVerifiedMentorOnly] = useState(false);
   const [gradYear, setGradYear] = useState('');
   const [targetRole, setTargetRole] = useState('');
   const [sortBy, setSortBy] = useState('score');
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   // Shortlists state
   const [shortlists, setShortlists] = useState([]);
@@ -163,6 +163,16 @@ export default function RecruiterSearchPage() {
     }
   };
 
+  const activeFilterCount = [minScore > 0, selectedTopics.length > 0, minReputation > 0, verifiedMentorOnly, Boolean(gradYear), Boolean(targetRole)].filter(Boolean).length;
+  const clearFilters = () => {
+    setMinScore(0);
+    setSelectedTopics([]);
+    setMinReputation(0);
+    setVerifiedMentorOnly(false);
+    setGradYear('');
+    setTargetRole('');
+  };
+
   return (
     <div className="min-h-screen bg-[var(--surface-page)] p-2 sm:p-4 md:p-6 lg:p-8 flex flex-col justify-between">
       <main className="w-full max-w-[1440px] mx-auto bg-white rounded-4xl sm:rounded-5xl shadow-wollo overflow-hidden pb-16">
@@ -178,151 +188,88 @@ export default function RecruiterSearchPage() {
           {/* Header */}
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
             <div>
-              <span className="text-xs font-extrabold uppercase tracking-wider text-[var(--brand-ink)] bg-[var(--brand-primary)]/10 px-3.5 py-1.5 rounded-full inline-block mb-2">
-                Recruiter Talent Engine
-              </span>
-              <h1 className="text-3xl font-extrabold text-[var(--color-ink)] tracking-tight">Find early-career talent</h1>
-              <p className="text-xs text-gray-500 mt-1">
-                Compare source-labeled coding signals, project work, role interests, and peer reputation.
-              </p>
+              <h1 className="text-3xl font-extrabold text-[var(--color-ink)] tracking-tight">Find candidates</h1>
             </div>
           </div>
 
-          {/* Filters Bar Card */}
-          <div className="bg-[var(--surface-muted)] rounded-4xl p-6 sm:p-8 border border-gray-100 mb-8 space-y-6">
-            {/* Top row: search & sort */}
-            <div className="flex flex-col sm:flex-row gap-3">
-              <form onSubmit={handleSearchSubmit} className="flex-1 relative">
-                <Search className="w-4 h-4 text-gray-400 absolute left-4 top-3.5" />
+          <section aria-label="Candidate search and filters" className="mb-8 rounded-2xl border border-gray-100 bg-[var(--surface-muted)] p-3 sm:p-4">
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <form onSubmit={handleSearchSubmit} className="relative min-w-0 flex-1">
+                <Search aria-hidden="true" className="absolute left-3.5 top-3 h-4 w-4 text-gray-400" />
                 <input
-                  type="text"
+                  type="search"
                   value={searchQuery}
                   onChange={e => setSearchQuery(e.target.value)}
-                  placeholder="Search candidate name, college (e.g. Stanford, MIT, IIT)..."
-                  className="w-full pl-11 pr-4 py-3 rounded-2xl bg-white border border-gray-200 text-xs font-medium focus:outline-none focus:border-[var(--brand-primary)]"
+                  placeholder="Search students by name or college"
+                  aria-label="Search students by name or college"
+                  className="w-full rounded-xl border border-gray-200 bg-white py-2.5 pl-10 pr-3 text-sm focus:border-[var(--brand-primary)] focus:outline-none"
                 />
               </form>
-
-              <div className="flex items-center space-x-2">
-                <span className="text-xs font-bold text-gray-500">Sort:</span>
+              <div className="flex gap-2">
                 <select
+                  aria-label="Sort candidates"
                   value={sortBy}
                   onChange={e => setSortBy(e.target.value)}
-                  className="px-3.5 py-3 rounded-2xl bg-white border border-gray-200 text-xs font-bold focus:outline-none"
+                  className="min-w-0 flex-1 rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm font-semibold sm:flex-none"
                 >
-                  <option value="score">Top Skill Score</option>
-                  <option value="growth">Highest 30d Growth</option>
-                  <option value="reputation">Highest Reputation</option>
+                  <option value="score">Skill score</option>
+                  <option value="growth">Recent growth</option>
+                  <option value="reputation">Reputation</option>
                 </select>
+                <button
+                  type="button"
+                  aria-expanded={filtersOpen}
+                  aria-controls="candidate-filters"
+                  onClick={() => setFiltersOpen(open => !open)}
+                  className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm font-semibold text-gray-700 hover:border-[var(--brand-primary)]"
+                >
+                  <SlidersHorizontal className="h-4 w-4" />
+                  <span>Filters</span>
+                  {activeFilterCount > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-[var(--brand-primary)] px-1 text-[10px] text-white">{activeFilterCount}</span>}
+                  <ChevronDown className={`h-4 w-4 transition-transform ${filtersOpen ? 'rotate-180' : ''}`} />
+                </button>
               </div>
             </div>
 
-            {/* Filter controls row */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-4 border-t border-gray-200/60 text-xs font-bold">
-              {/* Min Score Slider */}
-              <div>
-                <div className="flex justify-between mb-1.5">
-                  <span className="text-gray-600">Min Skill Score:</span>
-                  <span className="font-mono text-[var(--brand-ink)]">{minScore}/100</span>
-                </div>
-                <input
-                  type="range"
-                  min="0"
-                  max="95"
-                  value={minScore}
-                  onChange={e => setMinScore(Number(e.target.value))}
-                  className="w-full accent-[var(--brand-primary)]"
-                />
-              </div>
+            {activeFilterCount > 0 && <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-gray-500">
+              {minScore > 0 && <span>Score {minScore}+</span>}
+              {targetRole && <span>{targetRole}</span>}
+              {gradYear && <span>Class of {gradYear}</span>}
+              {minReputation > 0 && <span>{minReputation}+ rating</span>}
+              {verifiedMentorOnly && <span>Verified mentor</span>}
+              {selectedTopics.map(topic => <span key={topic}>#{topic}</span>)}
+              <button type="button" onClick={clearFilters} className="font-semibold text-[var(--brand-ink)] hover:underline">Clear</button>
+            </div>}
 
-              {/* Verified Mentor Toggle */}
-              <div className="flex items-center space-x-2 pt-3 sm:pt-0">
-                <input
-                  type="checkbox"
-                  id="verifiedMentor"
-                  checked={verifiedMentorOnly}
-                  onChange={e => setVerifiedMentorOnly(e.target.checked)}
-                  className="w-4 h-4 rounded text-[var(--brand-ink)] accent-[var(--brand-primary)]"
-                />
-                <label htmlFor="verifiedMentor" className="cursor-pointer text-gray-700 flex items-center space-x-1">
-                  <ShieldCheck className="w-4 h-4 text-[var(--brand-ink)]" />
-                  <span>Verified Mentors Only</span>
-                </label>
-              </div>
-
-              {/* Grad Year */}
-              <div>
-                <select
-                  value={gradYear}
-                  onChange={e => setGradYear(e.target.value)}
-                  className="w-full px-3 py-2.5 rounded-xl bg-white border border-gray-200"
-                >
-                  <option value="">All Graduation Years</option>
-                  <option value="2024">Class of 2024</option>
-                  <option value="2025">Class of 2025 (Graduating)</option>
-                  <option value="2026">Class of 2026 (Internships)</option>
-                  <option value="2027">Class of 2027</option>
-                </select>
-              </div>
-
-              {/* Min Reputation */}
-              <div>
-                <select
-                  value={minReputation}
-                  onChange={e => setMinReputation(Number(e.target.value))}
-                  className="w-full px-3 py-2.5 rounded-xl bg-white border border-gray-200"
-                >
-                  <option value="0">All Reputations</option>
-                  <option value="4.0">4.0+ Stars</option>
-                  <option value="4.5">4.5+ Stars</option>
-                  <option value="4.8">4.8+ Stars</option>
-                </select>
-              </div>
-            </div>
-
-            <div className="grid gap-3 sm:grid-cols-[minmax(220px,320px)_1fr] sm:items-center text-xs">
-              <label className="font-bold text-gray-600">Hiring for
-                <select value={targetRole} onChange={e => setTargetRole(e.target.value)} className="mt-1 block w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-xs font-semibold">
-                  <option value="">Any role</option>{ROLE_OPTIONS.map(role => <option key={role} value={role}>{role}</option>)}
-                </select>
+            {filtersOpen && <div id="candidate-filters" className="mt-3 grid gap-3 border-t border-gray-200 pt-3 sm:grid-cols-2 lg:grid-cols-4">
+              <label className="text-xs font-semibold text-gray-600">Minimum skill score <span className="ml-1 font-mono text-[var(--brand-ink)]">{minScore}</span>
+                <input aria-label="Minimum skill score" type="range" min="0" max="95" value={minScore} onChange={e => setMinScore(Number(e.target.value))} className="mt-2 w-full accent-[var(--brand-primary)]" />
               </label>
-              <p className="text-gray-500">Candidate fit considers stated role interests, source-labeled coding data, portfolio work, and peer reputation.</p>
-            </div>
-
-            {/* Topic multi-select chips */}
-            <div>
-              <span className="text-[10px] font-black uppercase tracking-wider text-gray-400 block mb-2">
-                Filter by Strong Topics
-              </span>
-              <div className="flex flex-wrap gap-1.5">
-                {ALL_TOPICS.map(topic => {
-                  const active = selectedTopics.includes(topic);
-                  return (
-                    <button
-                      key={topic}
-                      type="button"
-                      onClick={() => toggleTopic(topic)}
-                      className={`px-3 py-1 rounded-full text-xs font-extrabold transition-all ${
-                        active
-                          ? 'bg-[var(--brand-primary)] text-white shadow-sm'
-                          : 'bg-white text-gray-600 border border-gray-200 hover:border-black'
-                      }`}
-                    >
-                      #{topic}
-                    </button>
-                  );
-                })}
-                {selectedTopics.length > 0 && (
-                  <button
-                    onClick={() => setSelectedTopics([])}
-                    className="px-2 py-1 text-xs text-red-500 font-bold hover:underline"
-                  >
-                    Clear
-                  </button>
-                )}
+              <label className="flex items-center gap-2 text-xs font-semibold text-gray-600">
+                <input type="checkbox" checked={verifiedMentorOnly} onChange={e => setVerifiedMentorOnly(e.target.checked)} className="h-4 w-4 accent-[var(--brand-primary)]" />
+                <ShieldCheck className="h-4 w-4 text-[var(--brand-ink)]" /> Verified mentor
+              </label>
+              <select aria-label="Graduation year" value={gradYear} onChange={e => setGradYear(e.target.value)} className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm">
+                <option value="">Any graduation year</option>
+                <option value="2024">Class of 2024</option><option value="2025">Class of 2025</option><option value="2026">Class of 2026</option><option value="2027">Class of 2027</option>
+              </select>
+              <select aria-label="Minimum peer rating" value={minReputation} onChange={e => setMinReputation(Number(e.target.value))} className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm">
+                <option value="0">Any peer rating</option><option value="4">4.0+ rating</option><option value="4.5">4.5+ rating</option><option value="4.8">4.8+ rating</option>
+              </select>
+              <select aria-label="Role interest" value={targetRole} onChange={e => setTargetRole(e.target.value)} className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm sm:col-span-2 lg:col-span-1">
+                <option value="">Any role interest</option>{ROLE_OPTIONS.map(role => <option key={role} value={role}>{role}</option>)}
+              </select>
+              <div className="sm:col-span-2 lg:col-span-4">
+                <p className="mb-2 text-xs font-semibold text-gray-600">Strong topics</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {ALL_TOPICS.map(topic => {
+                    const active = selectedTopics.includes(topic);
+                    return <button key={topic} type="button" aria-pressed={active} onClick={() => toggleTopic(topic)} className={`rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${active ? 'border-[var(--brand-primary)] bg-[var(--brand-primary)] text-white' : 'border-gray-200 bg-white text-gray-600 hover:border-[var(--brand-primary)]'}`}>{topic}</button>;
+                  })}
+                </div>
               </div>
-            </div>
-          </div>
+            </div>}
+          </section>
 
           {/* Results Summary */}
           <div className="flex items-center justify-between mb-6">
