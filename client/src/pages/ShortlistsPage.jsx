@@ -101,17 +101,17 @@ export default function ShortlistsPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#E5E7EB] p-2 sm:p-4 md:p-6 lg:p-8 flex flex-col justify-between">
+    <div className="min-h-screen bg-[var(--surface-page)] p-2 sm:p-4 md:p-6 lg:p-8 flex flex-col justify-between">
       <main className="w-full max-w-[1440px] mx-auto bg-white rounded-4xl sm:rounded-5xl shadow-wollo overflow-hidden pb-16">
         <Navbar isPurpleSection={false} />
 
         <div className="px-4 sm:px-8 md:px-12 pt-8">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
             <div>
-              <span className="text-xs font-extrabold uppercase tracking-wider text-[#6C3BFF] bg-[#6C3BFF]/10 px-3.5 py-1.5 rounded-full inline-block mb-2">
+              <span className="text-xs font-extrabold uppercase tracking-wider text-[var(--brand-ink)] bg-[var(--brand-primary)]/10 px-3.5 py-1.5 rounded-full inline-block mb-2">
                 Hiring Pipelines
               </span>
-              <h1 className="text-3xl font-black text-[#0A0A0A] tracking-tight">Saved Candidate Shortlists</h1>
+              <h1 className="text-3xl font-black text-[var(--color-ink)] tracking-tight">Saved Candidate Shortlists</h1>
               <p className="text-xs text-gray-500 mt-1">
                 Organize student candidates into cohorts and export shortlist data as CSV.
               </p>
@@ -120,7 +120,7 @@ export default function ShortlistsPage() {
             <div className="flex items-center space-x-3">
               <button
                 onClick={() => setShowCreateModal(true)}
-                className="px-4 py-2.5 rounded-2xl bg-[#6C3BFF] text-white text-xs font-bold hover:bg-[#5826ee] shadow-wollo-pop transition-all flex items-center space-x-1.5"
+                className="px-4 py-2.5 rounded-2xl bg-[var(--brand-primary)] text-white text-xs font-bold hover:bg-[var(--brand-strong)] shadow-wollo-pop transition-all flex items-center space-x-1.5"
               >
                 <Plus className="w-4 h-4" />
                 <span>New Shortlist</span>
@@ -130,16 +130,16 @@ export default function ShortlistsPage() {
 
           {loading ? (
             <div className="py-20 flex justify-center">
-              <div className="w-8 h-8 border-4 border-[#6C3BFF] border-t-transparent rounded-full animate-spin" />
+              <div className="w-8 h-8 border-4 border-[var(--brand-primary)] border-t-transparent rounded-full animate-spin" />
             </div>
           ) : shortlists.length === 0 ? (
-            <div className="p-16 text-center bg-[#F9F9FA] rounded-4xl border border-gray-100 max-w-lg mx-auto">
+            <div className="p-16 text-center bg-[var(--surface-muted)] rounded-4xl border border-gray-100 max-w-lg mx-auto">
               <Users className="w-12 h-12 text-gray-300 mx-auto mb-3" />
               <h3 className="text-base font-black text-gray-800">No Shortlists Created Yet</h3>
               <p className="text-xs text-gray-400 mt-1 mb-6">Search candidates and save them into custom lists.</p>
               <Link
                 to="/recruiter"
-                className="px-5 py-2.5 rounded-xl bg-[#0A0A0A] text-white text-xs font-bold"
+                className="px-5 py-2.5 rounded-xl bg-[var(--surface-inverse)] text-white text-xs font-bold"
               >
                 Browse Candidates
               </Link>
@@ -160,8 +160,8 @@ export default function ShortlistsPage() {
                       onClick={() => setSelectedShortlist(s)}
                       className={`p-4 rounded-3xl border cursor-pointer transition-all flex items-center justify-between ${
                         active
-                          ? 'bg-[#0A0A0A] text-white border-black shadow-md'
-                          : 'bg-[#F9F9FA] text-[#0A0A0A] border-gray-100 hover:border-gray-300'
+                          ? 'bg-[var(--surface-inverse)] text-white border-black shadow-md'
+                          : 'bg-[var(--surface-muted)] text-[var(--color-ink)] border-gray-100 hover:border-gray-300'
                       }`}
                     >
                       <div>
@@ -170,20 +170,20 @@ export default function ShortlistsPage() {
                           {s.studentIds?.length || 0} candidate(s)
                         </span>
                       </div>
-                      <BookmarkCheck className={`w-5 h-5 ${active ? 'text-[#F8D448]' : 'text-gray-400'}`} />
+                      <BookmarkCheck className={`w-5 h-5 ${active ? 'text-[var(--accent)]' : 'text-gray-400'}`} />
                     </div>
                   );
                 })}
               </div>
 
               {/* Right Column: Selected Shortlist Details (8 cols) */}
-              <div className="lg:col-span-8 bg-[#F9F9FA] rounded-4xl p-6 sm:p-8 border border-gray-100">
+              <div className="lg:col-span-8 bg-[var(--surface-muted)] rounded-4xl p-6 sm:p-8 border border-gray-100">
                 {selectedShortlist ? (
                   <div>
                     {/* Header bar */}
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-gray-200">
                       <div>
-                        <h3 className="text-2xl font-black text-[#0A0A0A]">{selectedShortlist.name}</h3>
+                        <h3 className="text-2xl font-black text-[var(--color-ink)]">{selectedShortlist.name}</h3>
                         <p className="text-xs text-gray-500 mt-0.5">
                           {selectedShortlist.notes || 'Pipeline candidates ready for placement rounds.'}
                         </p>
@@ -223,13 +223,13 @@ export default function ShortlistsPage() {
                               <img
                                 src={student.avatar || `https://api.dicebear.com/7.x/bottts/svg?seed=${student.name}`}
                                 alt={student.name}
-                                className="w-11 h-11 rounded-xl bg-[#F9F9FA] p-0.5 border"
+                                className="w-11 h-11 rounded-xl bg-[var(--surface-muted)] p-0.5 border"
                               />
                               <div>
                                 <div className="flex items-center space-x-2">
-                                  <h4 className="text-sm font-black text-[#0A0A0A]">{student.name}</h4>
+                                  <h4 className="text-sm font-black text-[var(--color-ink)]">{student.name}</h4>
                                   {student.badges?.some(b => b.id === 'verified_mentor') && (
-                                    <span className="px-2 py-0.5 rounded-full text-[9px] font-black bg-[#4B22BE] text-white">
+                                    <span className="px-2 py-0.5 rounded-full text-[9px] font-black bg-[var(--brand-deep)] text-white">
                                       Mentor
                                     </span>
                                   )}
@@ -241,7 +241,7 @@ export default function ShortlistsPage() {
                             <div className="flex items-center space-x-3">
                               <Link
                                 to={`/passport/${student._id}`}
-                                className="text-xs font-bold text-[#6C3BFF] hover:underline flex items-center space-x-1"
+                                className="text-xs font-bold text-[var(--brand-ink)] hover:underline flex items-center space-x-1"
                               >
                                 <span>Passport</span>
                                 <ExternalLink className="w-3 h-3" />
@@ -272,9 +272,9 @@ export default function ShortlistsPage() {
 
       {/* New Shortlist Modal */}
       {showCreateModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in text-[#0A0A0A]">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in text-[var(--color-ink)]">
           <div className="bg-white rounded-4xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-gray-100">
-            <h3 className="text-xl font-black text-[#0A0A0A] mb-1">Create New Candidate Pipeline</h3>
+            <h3 className="text-xl font-black text-[var(--color-ink)] mb-1">Create New Candidate Pipeline</h3>
             <p className="text-xs text-gray-500 mb-5">Give your cohort a descriptive title.</p>
             <form onSubmit={handleCreateShortlist} className="space-y-4">
               <input
@@ -283,7 +283,7 @@ export default function ShortlistsPage() {
                 value={newListName}
                 onChange={e => setNewListName(e.target.value)}
                 placeholder="e.g. Distributed Systems Interns 2025"
-                className="w-full p-3 rounded-2xl bg-[#F9F9FA] border border-gray-200 text-xs font-semibold focus:outline-none focus:border-[#6C3BFF]"
+                className="w-full p-3 rounded-2xl bg-[var(--surface-muted)] border border-gray-200 text-xs font-semibold focus:outline-none focus:border-[var(--brand-primary)]"
               />
               <div className="flex justify-end space-x-2 pt-2">
                 <button
@@ -295,7 +295,7 @@ export default function ShortlistsPage() {
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2.5 rounded-xl bg-[#6C3BFF] text-white text-xs font-black hover:bg-[#5826ee]"
+                  className="px-5 py-2.5 rounded-xl bg-[var(--brand-primary)] text-white text-xs font-black hover:bg-[var(--brand-strong)]"
                 >
                   Create Shortlist
                 </button>

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" fill="none">
+  <rect width="1200" height="630" fill="#F4F5F9"/>
+  <circle cx="1070" cy="110" r="260" fill="#EEEAFE"/>
+  <circle cx="1090" cy="540" r="190" fill="#D8F27A" fill-opacity=".45"/>
+  <rect x="86" y="88" width="64" height="64" rx="20" fill="#5A49E8"/>
+  <path d="M104 111h22a9 9 0 0 1 9 9v2M132 131h-22a9 9 0 0 1-9-9v-2" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="m126 110 6 6 6-6M110 132l-6-6-6 6" stroke="#D8F27A" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="118" cy="121" r="2.8" fill="#D8F27A"/>
+  <text x="170" y="134" font-family="Plus Jakarta Sans, Arial, sans-serif" font-size="36" font-weight="750" fill="#151827">DevSwap</text>
+  <text x="86" y="292" font-family="Plus Jakarta Sans, Arial, sans-serif" font-size="72" font-weight="750" letter-spacing="-3" fill="#151827">Show what you know.</text>
+  <text x="86" y="382" font-family="Plus Jakarta Sans, Arial, sans-serif" font-size="72" font-weight="750" letter-spacing="-3" fill="#5A49E8">Grow with your peers.</text>
+  <text x="90" y="460" font-family="Plus Jakarta Sans, Arial, sans-serif" font-size="27" font-weight="450" fill="#5F667A">Source-linked skills, peer learning, and early-career discovery.</text>
+  <rect x="86" y="520" width="280" height="5" rx="2.5" fill="#5A49E8"/>
+  <rect x="374" y="520" width="80" height="5" rx="2.5" fill="#D8F27A"/>
+</svg>

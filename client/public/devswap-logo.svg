@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 56" fill="none">
+  <rect x="4" y="4" width="48" height="48" rx="15" fill="#5A49E8"/>
+  <path d="M15 21h17a7 7 0 0 1 7 7v1M41 35H24a7 7 0 0 1-7-7v-1" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="m34 20 5 5 5-5M22 36l-5-5-5 5" stroke="#D8F27A" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="28" cy="28" r="2.4" fill="#D8F27A"/>
+  <text x="66" y="39" font-family="Plus Jakarta Sans, Manrope, Arial, sans-serif" font-size="31" font-weight="750" letter-spacing="-1.5" fill="#151827">Dev</text>
+  <text x="121" y="39" font-family="Plus Jakarta Sans, Manrope, Arial, sans-serif" font-size="31" font-weight="750" letter-spacing="-1.5" fill="#5A49E8">Swap</text>
+</svg>

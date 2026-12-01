@@ -1,17 +1,19 @@
 # DevSwap
 
-DevSwap helps computer science students verify coding skills, find peer teachers, and practice together. Recruiters can search public Skill Passports and organize candidate shortlists.
+**Show what you know. Grow with your peers.**
+
+DevSwap brings source-linked coding profiles, peer learning sessions, student projects, and early-career hiring into one place. Students build a useful Skill Passport and learn from peers; recruiters compare public profile signals and project work when discovering candidates.
 
 ## Stack
 
 - React, Vite, Tailwind CSS, Framer Motion, Recharts
-- Express, Socket.IO, Yjs, and Jitsi Meet
+- Express, Socket.IO, Yjs, and Google Meet
 - Google Identity Services and Supabase Postgres
 - GitHub, LeetCode, and Codeforces public profile data
 
 ## Local development
 
-1. Create a Supabase project. In the SQL Editor, run [`supabase/migrations/202611290001_initial_schema.sql`](supabase/migrations/202611290001_initial_schema.sql), [`supabase/migrations/202611290002_google_direct_sessions.sql`](supabase/migrations/202611290002_google_direct_sessions.sql), and [`supabase/migrations/202611300003_growth_and_projects.sql`](supabase/migrations/202611300003_growth_and_projects.sql) in order. Skip any migration you already applied.
+1. Create a Supabase project. In the SQL Editor, run the migrations in order: [`202611290001_initial_schema.sql`](supabase/migrations/202611290001_initial_schema.sql), [`202611290002_google_direct_sessions.sql`](supabase/migrations/202611290002_google_direct_sessions.sql), [`202611300003_growth_and_projects.sql`](supabase/migrations/202611300003_growth_and_projects.sql), and [`202612010004_meet_and_interviews.sql`](supabase/migrations/202612010004_meet_and_interviews.sql). Skip migrations you already applied.
 2. In Google Cloud, create a Web application OAuth client. Add your local app origin `http://127.0.0.1:5173` and deployed frontend origin under **Authorized JavaScript origins**. This app signs in with Google's popup credential flow, so it does not use the old Supabase callback URL or need a Google client secret. In Supabase Authentication → Providers, disable Google; Supabase is now only the database.
 3. Copy `server/.env.example` to `server/.env`. Fill in the Supabase project URL, its server-only secret key, and your Google Client ID. Leave `FRONTEND_URL` as localhost for local development.
 4. Copy `client/.env.example` to `client/.env` and put the same Google Client ID in it. The Client ID is public; do not put a Google Client Secret in the client file.
@@ -67,5 +69,11 @@ Supabase remains the database service; it is not an additional app hosting platf
 - Sessions: requests, private collaborative rooms, shared notes, and peer ratings
 - Recruiter workspace: public candidate filters, shortlists, and spreadsheet-safe CSV export
 - Realtime: authenticated Socket.IO notifications and participant-only Yjs sessions
+
+## Brand
+
+- Tagline: **Show what you know. Grow with your peers.**
+- Description: **Source-linked coding profiles, peer learning sessions, and early-career discovery in one place.**
+- Brand brief and design direction: [`BRAND_BRIEF.md`](BRAND_BRIEF.md)
 
 Build the client with `npm run build`. Google sign-in creates a random opaque app session stored hashed in Supabase; no app JWT signing secret is needed. Do not commit `.env` files or server secrets.

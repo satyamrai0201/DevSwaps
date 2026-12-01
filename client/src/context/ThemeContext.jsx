@@ -10,7 +10,7 @@ export function ThemeProvider({ children }) {
   useLayoutEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark');
     document.documentElement.style.colorScheme = theme;
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#0b0e14' : '#e5e7eb');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#10121a' : '#f4f5f9');
     try { localStorage.setItem('devswap_theme', theme); } catch { /* Appearance still works for this session. */ }
   }, [theme]);
   const value = useMemo(() => ({ theme, toggleTheme: () => setTheme(current => current === 'dark' ? 'light' : 'dark') }), [theme]);

@@ -1,6 +1,6 @@
 import React from 'react';
 
-export default function ScoreRing({ score = 0, size = 160, strokeWidth = 14, color = '#6C3BFF' }) {
+export default function ScoreRing({ score = 0, size = 160, strokeWidth = 14, color = 'var(--brand-primary)' }) {
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
   const clampedScore = Math.min(100, Math.max(0, score));
@@ -34,7 +34,7 @@ export default function ScoreRing({ score = 0, size = 160, strokeWidth = 14, col
       </svg>
       {/* Center Label */}
       <div className="absolute inset-0 flex flex-col items-center justify-center select-none text-center">
-        <span className="text-4xl sm:text-5xl font-black font-mono tracking-tight text-[#0A0A0A] leading-none">
+        <span className="text-4xl sm:text-5xl font-black font-mono tracking-tight text-[var(--color-ink)] leading-none">
           {clampedScore}
         </span>
         <span className="text-[10px] font-black uppercase tracking-widest text-gray-400 mt-1">

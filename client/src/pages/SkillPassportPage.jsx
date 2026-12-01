@@ -244,10 +244,10 @@ export default function SkillPassportPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#E5E7EB] p-4 flex items-center justify-center">
+      <div className="min-h-screen bg-[var(--surface-page)] p-4 flex items-center justify-center">
         <div className="flex flex-col items-center space-y-3">
-          <div className="w-12 h-12 border-4 border-[#6C3BFF] border-t-transparent rounded-full animate-spin" />
-          <p className="text-sm font-bold text-gray-700">Verifying Skill Passport...</p>
+          <div className="w-12 h-12 border-4 border-[var(--brand-primary)] border-t-transparent rounded-full animate-spin" />
+          <p className="text-sm font-bold text-gray-700">Updating your Skill Passport…</p>
         </div>
       </div>
     );
@@ -259,7 +259,7 @@ export default function SkillPassportPage() {
   const hasHandles = Boolean(user?.handles?.github || user?.handles?.leetcode || user?.handles?.codeforces);
 
   return (
-    <div className="min-h-screen bg-[#E5E7EB] p-2 sm:p-4 md:p-6 lg:p-8 flex flex-col justify-between">
+    <div className="min-h-screen bg-[var(--surface-page)] p-2 sm:p-4 md:p-6 lg:p-8 flex flex-col justify-between">
       <main className="w-full max-w-[1440px] mx-auto bg-white rounded-4xl sm:rounded-5xl shadow-wollo overflow-hidden pb-16">
         <Navbar isPurpleSection={false} />
 
@@ -285,11 +285,11 @@ export default function SkillPassportPage() {
 
           {/* Connect Handles Drawer */}
           {showHandleEditor && (
-            <div className="mb-8 p-6 rounded-4xl bg-[#F9F9FA] border border-gray-200 animate-fade-in">
+            <div className="mb-8 p-6 rounded-4xl bg-[var(--surface-muted)] border border-gray-200 animate-fade-in">
               <div className="flex items-center justify-between mb-4">
                 <div className="flex items-center space-x-2">
-                  <Sparkles className="w-4 h-4 text-[#6C3BFF]" />
-                  <h3 className="text-sm font-black text-[#0A0A0A] uppercase tracking-wider">
+                  <Sparkles className="w-4 h-4 text-[var(--brand-ink)]" />
+                  <h3 className="text-sm font-black text-[var(--color-ink)] uppercase tracking-wider">
                     Connect Public Coding Profiles
                   </h3>
                 </div>
@@ -339,7 +339,7 @@ export default function SkillPassportPage() {
                   <button
                     type="submit"
                     disabled={savingHandles || syncing}
-                    className="w-full py-2.5 rounded-xl bg-[#6C3BFF] text-white text-xs font-black hover:bg-[#5826ee] shadow-sm flex items-center justify-center space-x-1.5 disabled:opacity-50"
+                    className="w-full py-2.5 rounded-xl bg-[var(--brand-primary)] text-white text-xs font-black hover:bg-[var(--brand-strong)] shadow-sm flex items-center justify-center space-x-1.5 disabled:opacity-50"
                   >
                     <RefreshCw className={`w-3.5 h-3.5 ${syncing ? 'animate-spin' : ''}`} />
                     <span>{syncing ? 'Fetching...' : 'Save & Sync Live'}</span>
@@ -355,13 +355,13 @@ export default function SkillPassportPage() {
               <img
                 src={user?.avatar || `https://api.dicebear.com/7.x/bottts/svg?seed=${user?.name}`}
                 alt={user?.name}
-                className="w-16 h-16 sm:w-20 sm:h-20 rounded-3xl border-2 border-gray-100 bg-[#F9F9FA] shadow-sm p-1"
+                className="w-16 h-16 sm:w-20 sm:h-20 rounded-3xl border-2 border-gray-100 bg-[var(--surface-muted)] shadow-sm p-1"
               />
               <div>
                 <div className="flex items-center space-x-2">
-                  <h1 className="text-2xl sm:text-3xl font-black text-[#0A0A0A] tracking-tight">{user?.name}</h1>
+                  <h1 className="text-2xl sm:text-3xl font-black text-[var(--color-ink)] tracking-tight">{user?.name}</h1>
                   {user?.badges?.some(b => b.id === 'verified_mentor') && (
-                    <span className="px-2.5 py-0.5 rounded-full text-xs font-black bg-[#4B22BE] text-white flex items-center space-x-1">
+                    <span className="px-2.5 py-0.5 rounded-full text-xs font-black bg-[var(--brand-deep)] text-white flex items-center space-x-1">
                       <ShieldCheck className="w-3.5 h-3.5" />
                       <span>Verified Mentor</span>
                     </span>
@@ -375,7 +375,7 @@ export default function SkillPassportPage() {
                   <button onClick={() => setShowProfileEditor(true)} className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-gray-100 text-gray-700 hover:bg-gray-200 flex items-center gap-1"><Edit3 className="w-3 h-3"/>Edit profile</button>
                   <button
                     onClick={() => setShowHandleEditor(!showHandleEditor)}
-                    className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#6C3BFF]/10 text-[#6C3BFF] hover:bg-[#6C3BFF]/20 flex items-center space-x-1"
+                    className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[var(--brand-primary)]/10 text-[var(--brand-ink)] hover:bg-[var(--brand-primary)]/20 flex items-center space-x-1"
                   >
                     <Edit3 className="w-3 h-3" />
                     <span>{hasHandles ? 'Edit Handles' : 'Connect Handles'}</span>
@@ -388,7 +388,7 @@ export default function SkillPassportPage() {
             <div className="flex flex-wrap items-center gap-3">
               <button
                 onClick={() => setShowOnboardingModal(true)}
-                className="px-4 py-2.5 rounded-2xl bg-[#F9F9FA] text-[#0A0A0A] border border-gray-200 text-xs font-extrabold hover:border-black transition-all flex items-center space-x-1.5"
+                className="px-4 py-2.5 rounded-2xl bg-[var(--surface-muted)] text-[var(--color-ink)] border border-gray-200 text-xs font-extrabold hover:border-black transition-all flex items-center space-x-1.5"
               >
                 <Sliders className="w-4 h-4 text-gray-600" />
                 <span>Preferences</span>
@@ -396,20 +396,20 @@ export default function SkillPassportPage() {
 
               <button
                 onClick={handleCopyLink}
-                className="px-4 py-2.5 rounded-2xl bg-[#F9F9FA] text-[#0A0A0A] border border-gray-200 text-xs font-extrabold hover:border-black transition-all flex items-center space-x-1.5"
+                className="px-4 py-2.5 rounded-2xl bg-[var(--surface-muted)] text-[var(--color-ink)] border border-gray-200 text-xs font-extrabold hover:border-black transition-all flex items-center space-x-1.5"
               >
                 {copiedLink ? <Check className="w-4 h-4 text-emerald-600" /> : <Share2 className="w-4 h-4 text-gray-600" />}
                 <span>{copiedLink ? 'Link Copied!' : 'Share Passport'}</span>
               </button>
-              <button onClick={() => window.print()} className="px-4 py-2.5 rounded-2xl bg-[#0A0A0A] text-white text-xs font-extrabold hover:bg-gray-800 flex items-center gap-1.5"><Download className="w-4 h-4"/>Download PDF</button>
+              <button onClick={() => window.print()} className="px-4 py-2.5 rounded-2xl bg-[var(--surface-inverse)] text-white text-xs font-extrabold hover:bg-gray-800 flex items-center gap-1.5"><Download className="w-4 h-4"/>Download PDF</button>
 
               <button
                 onClick={handleSync}
                 disabled={syncing}
-                className="px-5 py-2.5 rounded-2xl bg-[#6C3BFF] text-white text-xs font-extrabold hover:bg-[#5826ee] shadow-wollo-pop transition-all flex items-center space-x-2 disabled:opacity-50"
+                className="px-5 py-2.5 rounded-2xl bg-[var(--brand-primary)] text-white text-xs font-extrabold hover:bg-[var(--brand-strong)] shadow-wollo-pop transition-all flex items-center space-x-2 disabled:opacity-50"
               >
                 <RefreshCw className={`w-4 h-4 ${syncing ? 'animate-spin' : ''}`} />
-                <span>{syncing ? 'Verifying...' : 'Refresh Now'}</span>
+                <span>{syncing ? 'Updating…' : 'Refresh profile data'}</span>
               </button>
             </div>
           </div>
@@ -419,7 +419,7 @@ export default function SkillPassportPage() {
             {/* Left Column: Big Score Tile & Topic Profile (5 cols) */}
             <div className="lg:col-span-5 space-y-6">
               {/* Big Yellow Score Ring Tile */}
-              <div className="rounded-4xl bg-[#F8D448] p-8 text-black shadow-md flex flex-col sm:flex-row items-center justify-between gap-6 relative overflow-hidden">
+              <div className="rounded-4xl bg-[var(--accent)] p-8 text-black shadow-md flex flex-col sm:flex-row items-center justify-between gap-6 relative overflow-hidden">
                 <div>
                   <span className="text-xs font-black uppercase tracking-wider bg-black text-white px-3 py-1 rounded-full inline-block mb-3">
                     Skill Score
@@ -434,15 +434,15 @@ export default function SkillPassportPage() {
                 </div>
 
                 <div className="bg-white/80 backdrop-blur-md p-3 rounded-full shadow-lg">
-                  <ScoreRing score={passport?.score || 0} size={145} strokeWidth={12} color="#0A0A0A" />
+                  <ScoreRing score={passport?.score || 0} size={145} strokeWidth={12} color="var(--color-ink)" />
                 </div>
               </div>
 
               {/* Strong & Weak Topics Card */}
-              <div className="rounded-4xl bg-[#F9F9FA] p-8 border border-gray-100">
+              <div className="rounded-4xl bg-[var(--surface-muted)] p-8 border border-gray-100">
                 <div className="mb-6">
                   <span className="text-xs font-extrabold uppercase text-gray-400">Algorithmic Distribution</span>
-                  <h3 className="text-xl font-black text-[#0A0A0A] mt-0.5">Top Strengths & Growth Areas</h3>
+                  <h3 className="text-xl font-black text-[var(--color-ink)] mt-0.5">Top Strengths & Growth Areas</h3>
                 </div>
 
                 {/* Strong Topics */}
@@ -454,13 +454,13 @@ export default function SkillPassportPage() {
                     </span>
                   </div>
                   {strong.length === 0 ? (
-                    <p className="text-xs text-gray-400 italic">No strong topics detected yet. Connect profiles to verify solved problems.</p>
+                    <p className="text-xs text-gray-400 italic">No topic strengths yet. Connect a coding profile to map your solved problems.</p>
                   ) : (
                     <div className="flex flex-wrap gap-2">
                       {strong.map((t, idx) => (
                         <span
                           key={idx}
-                          className="px-3.5 py-1.5 rounded-full text-xs font-extrabold bg-[#6C3BFF] text-white shadow-sm"
+                          className="px-3.5 py-1.5 rounded-full text-xs font-extrabold bg-[var(--brand-primary)] text-white shadow-sm"
                         >
                           #{t}
                         </span>
@@ -472,7 +472,7 @@ export default function SkillPassportPage() {
                 {/* Weak Topics */}
                 <div>
                   <div className="flex items-center space-x-1.5 mb-2.5">
-                    <span className="w-2.5 h-2.5 rounded-full bg-[#EE7EB0]" />
+                    <span className="w-2.5 h-2.5 rounded-full bg-[var(--brand-strong)]" />
                     <span className="text-xs font-black uppercase tracking-wider text-pink-900">
                       Weak Topics (Learn From Peers)
                     </span>
@@ -484,7 +484,7 @@ export default function SkillPassportPage() {
                       {weak.map((t, idx) => (
                         <span
                           key={idx}
-                          className="px-3.5 py-1.5 rounded-full text-xs font-extrabold bg-[#EE7EB0] text-black shadow-sm"
+                          className="px-3.5 py-1.5 rounded-full text-xs font-extrabold bg-[var(--brand-strong)] text-white shadow-sm"
                         >
                           #{t}
                         </span>
@@ -501,7 +501,7 @@ export default function SkillPassportPage() {
               {/* Three Platform Cards */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 {/* 01 Orange Tile: GitHub */}
-                <div className="p-6 rounded-4xl bg-[#F0924D] text-white flex flex-col justify-between shadow-md relative overflow-hidden h-56">
+                <div className="p-6 rounded-4xl bg-[var(--accent-warm)] text-white flex flex-col justify-between shadow-md relative overflow-hidden h-56">
                   <div className="flex items-center justify-between">
                     <GitBranch className="w-6 h-6 text-white" />
                     <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/20">
@@ -520,13 +520,13 @@ export default function SkillPassportPage() {
                         <div>{pStats.github?.isSelfReported ? 'Values entered manually' : 'Public profile data'}</div>
                       </>
                     ) : (
-                      <div className="text-[11px] opacity-80">Add GitHub handle to verify repos</div>
+                      <div className="text-[11px] opacity-80">Add your handle to import public repository data</div>
                     )}
                   </div>
                 </div>
 
                 {/* 02 Pink Tile: LeetCode */}
-                <div className="p-6 rounded-4xl bg-[#EE7EB0] text-black flex flex-col justify-between shadow-md relative overflow-hidden h-56 border border-black/5">
+                <div className="p-6 rounded-4xl bg-[var(--brand-strong)] text-white flex flex-col justify-between shadow-md relative overflow-hidden h-56 border border-black/5">
                   <div className="flex items-center justify-between">
                     <Code2 className="w-6 h-6 text-black" />
                     <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-black/10">
@@ -547,13 +547,13 @@ export default function SkillPassportPage() {
                         <div>{pStats.leetcode?.isSelfReported ? 'Self-reported' : 'Public profile data'}</div>
                       </>
                     ) : (
-                      <div className="text-[11px] opacity-80">Add LeetCode handle to verify solves</div>
+                      <div className="text-[11px] opacity-80">Add your handle to import public problem stats</div>
                     )}
                   </div>
                 </div>
 
                 {/* 03 Violet Tile: Codeforces */}
-                <div className="p-6 rounded-4xl bg-[#6C3BFF] text-white flex flex-col justify-between shadow-md relative overflow-hidden h-56">
+                <div className="p-6 rounded-4xl bg-[var(--brand-primary)] text-white flex flex-col justify-between shadow-md relative overflow-hidden h-56">
                   <div className="flex items-center justify-between">
                     <Trophy className="w-6 h-6 text-white" />
                     <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/20">
@@ -581,15 +581,15 @@ export default function SkillPassportPage() {
               </div>
 
               {/* Growth History Line Chart */}
-              <div className="p-8 rounded-4xl bg-[#F9F9FA] border border-gray-100 flex flex-col justify-between">
+              <div className="p-8 rounded-4xl bg-[var(--surface-muted)] border border-gray-100 flex flex-col justify-between">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
                   <div>
                     <span className="text-xs font-extrabold uppercase text-gray-400">Snapshot Track</span>
-                    <h3 className="text-2xl font-black text-[#0A0A0A]">Score Progression</h3>
+                    <h3 className="text-2xl font-black text-[var(--color-ink)]">Score Progression</h3>
                   </div>
 
                   {/* Segmented Range Control */}
-                  <div className="flex items-center bg-[#E5E7EB]/70 p-1 rounded-full text-xs font-bold overflow-x-auto">
+                  <div className="flex items-center bg-[var(--surface-page)]/70 p-1 rounded-full text-xs font-bold overflow-x-auto">
                     {[
                       { label: '3 days', val: '3d' },
                       { label: '1 week', val: '1w' },
@@ -603,7 +603,7 @@ export default function SkillPassportPage() {
                         onClick={() => handleRangeChange(r.val)}
                         className={`px-3 py-1.5 rounded-full transition-all whitespace-nowrap ${
                           selectedRange === r.val
-                            ? 'bg-[#0A0A0A] text-white shadow-sm'
+                            ? 'bg-[var(--surface-inverse)] text-white shadow-sm'
                             : 'text-gray-600 hover:text-black'
                         }`}
                       >
@@ -618,8 +618,8 @@ export default function SkillPassportPage() {
                     <AreaChart data={historyData}>
                       <defs>
                         <linearGradient id="passportPinkGrad" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="5%" stopColor="#EE7EB0" stopOpacity={0.6}/>
-                          <stop offset="95%" stopColor="#EE7EB0" stopOpacity={0.0}/>
+                          <stop offset="5%" stopColor="var(--brand-strong)" stopOpacity={0.6}/>
+                          <stop offset="95%" stopColor="var(--brand-strong)" stopOpacity={0.0}/>
                         </linearGradient>
                       </defs>
                       <XAxis dataKey="date" stroke="#9CA3AF" fontSize={11} tickLine={false} axisLine={false} />
@@ -628,7 +628,7 @@ export default function SkillPassportPage() {
                         content={({ active, payload }) => {
                           if (active && payload && payload.length) {
                             return (
-                              <div className="bg-[#0A0A0A] text-white px-3 py-1.5 rounded-full text-xs font-bold shadow-lg">
+                              <div className="bg-[var(--surface-inverse)] text-white px-3 py-1.5 rounded-full text-xs font-bold shadow-lg">
                                 Skill Score: {payload[0].value}
                               </div>
                             );
@@ -639,7 +639,7 @@ export default function SkillPassportPage() {
                       <Area
                         type="monotone"
                         dataKey="score"
-                        stroke="#EE7EB0"
+                        stroke="var(--brand-strong)"
                         strokeWidth={4}
                         fillOpacity={1}
                         fill="url(#passportPinkGrad)"
@@ -654,7 +654,7 @@ export default function SkillPassportPage() {
                   <span>{passport?.lastSyncedAt ? `Updated ${new Date(passport.lastSyncedAt).toLocaleDateString()}` : 'No snapshot yet'}</span>
                   <button
                     onClick={() => setShowSelfReportModal(true)}
-                    className="text-[#6C3BFF] font-bold hover:underline flex items-center space-x-1"
+                    className="text-[var(--brand-ink)] font-bold hover:underline flex items-center space-x-1"
                   >
                     <Edit3 className="w-3.5 h-3.5" />
                     <span>Enter Stats Manually</span>
@@ -664,7 +664,7 @@ export default function SkillPassportPage() {
             </div>
           </div>
           <div className="mt-6 rounded-3xl border border-purple-100 bg-purple-50/70 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 dark:border-purple-300/20 dark:bg-purple-400/10">
-            <div className="flex items-start gap-3"><div className="grid h-10 w-10 place-items-center rounded-xl bg-white text-[#6C3BFF] dark:bg-slate-900"><FolderKanban className="w-5 h-5"/></div><div><h2 className="font-black">{projectCount===0?'Add your first project':'Your project portfolio'}</h2><p className="mt-1 text-xs text-gray-600 dark:text-slate-300">{projectCount===0?'Show recruiters what you can build to unlock project opportunities.':`${projectCount ?? 0} project${projectCount===1?'':'s'} in your portfolio.`}</p></div></div><Link to="/projects" className="rounded-xl bg-[#6C3BFF] px-4 py-2.5 text-center text-xs font-bold text-white">{projectCount===0?'Add a project':'Manage projects'}</Link>
+            <div className="flex items-start gap-3"><div className="grid h-10 w-10 place-items-center rounded-xl bg-white text-[var(--brand-ink)] dark:bg-slate-900"><FolderKanban className="w-5 h-5"/></div><div><h2 className="font-black">{projectCount===0?'Add your first project':'Your project portfolio'}</h2><p className="mt-1 text-xs text-gray-600 dark:text-slate-300">{projectCount===0?'Show recruiters what you can build to unlock project opportunities.':`${projectCount ?? 0} project${projectCount===1?'':'s'} in your portfolio.`}</p></div></div><Link to="/projects" className="rounded-xl bg-[var(--brand-primary)] px-4 py-2.5 text-center text-xs font-bold text-white">{projectCount===0?'Add a project':'Manage projects'}</Link>
           </div>
           <div className="mt-4"><LearningStreakCard/></div>
         </div>
@@ -672,21 +672,21 @@ export default function SkillPassportPage() {
 
       {/* Manual Self-Report Modal */}
       {showSelfReportModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in text-[#0A0A0A]">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in text-[var(--color-ink)]">
           <div className="bg-white rounded-4xl max-w-lg w-full p-6 sm:p-8 shadow-2xl border border-gray-100">
-            <h3 className="text-2xl font-black text-[#0A0A0A]">Enter Stats Manually</h3>
+            <h3 className="text-2xl font-black text-[var(--color-ink)]">Enter Stats Manually</h3>
             <p className="text-xs text-gray-500 mt-1 mb-6">
               If LeetCode or Codeforces public rate limits temporarily block automated sync, update your counts here. It will be marked as self-reported on your passport.
             </p>
 
-            <div className="flex bg-[#F3F4F6] p-1 rounded-2xl mb-5">
+            <div className="flex bg-[var(--surface-muted)] p-1 rounded-2xl mb-5">
               {['leetcode', 'codeforces', 'github'].map(p => (
                 <button
                   key={p}
                   type="button"
                   onClick={() => setSelfReportPlatform(p)}
                   className={`flex-1 py-2 rounded-xl text-xs font-bold capitalize transition-all ${
-                    selfReportPlatform === p ? 'bg-[#6C3BFF] text-white shadow-sm' : 'text-gray-600'
+                    selfReportPlatform === p ? 'bg-[var(--brand-primary)] text-white shadow-sm' : 'text-gray-600'
                   }`}
                 >
                   {p}
@@ -808,7 +808,7 @@ export default function SkillPassportPage() {
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2.5 rounded-xl bg-[#6C3BFF] text-white text-xs font-extrabold hover:bg-[#5826ee]"
+                  className="px-5 py-2.5 rounded-xl bg-[var(--brand-primary)] text-white text-xs font-extrabold hover:bg-[var(--brand-strong)]"
                 >
                   Save & Recompute
                 </button>
@@ -822,24 +822,24 @@ export default function SkillPassportPage() {
       {showProfileEditor && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
           <form onSubmit={handleSaveProfile} className="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl space-y-4">
-            <div><p className="text-xs font-bold uppercase tracking-wider text-[#6C3BFF]">Skill Passport</p><h2 className="mt-1 text-2xl font-black">Edit your profile</h2></div>
+            <div><p className="text-xs font-bold uppercase tracking-wider text-[var(--brand-ink)]">Skill Passport</p><h2 className="mt-1 text-2xl font-black">Edit your profile</h2></div>
             <label className="block text-xs font-bold text-gray-600">Name<input required maxLength={100} value={profileInput.name} onChange={e => setProfileInput({ ...profileInput, name: e.target.value })} className="mt-1 w-full rounded-xl border border-gray-200 p-3 text-sm"/></label>
             <div className="grid grid-cols-2 gap-3"><label className="block text-xs font-bold text-gray-600">College<input maxLength={160} value={profileInput.college} onChange={e => setProfileInput({ ...profileInput, college: e.target.value })} className="mt-1 w-full rounded-xl border border-gray-200 p-3 text-sm"/></label><label className="block text-xs font-bold text-gray-600">Graduation year<input type="number" min="2000" max="2100" value={profileInput.gradYear} onChange={e => setProfileInput({ ...profileInput, gradYear: e.target.value })} className="mt-1 w-full rounded-xl border border-gray-200 p-3 text-sm"/></label></div>
             <label className="block text-xs font-bold text-gray-600">About you<textarea maxLength={1000} rows={4} value={profileInput.bio} onChange={e => setProfileInput({ ...profileInput, bio: e.target.value })} placeholder="What are you building or learning?" className="mt-1 w-full rounded-xl border border-gray-200 p-3 text-sm"/></label>
-            <div className="flex justify-end gap-3"><button type="button" onClick={() => setShowProfileEditor(false)} className="rounded-xl px-4 py-2.5 text-sm font-bold text-gray-600">Cancel</button><button className="rounded-xl bg-[#6C3BFF] px-5 py-2.5 text-sm font-bold text-white">Save profile</button></div>
+            <div className="flex justify-end gap-3"><button type="button" onClick={() => setShowProfileEditor(false)} className="rounded-xl px-4 py-2.5 text-sm font-bold text-gray-600">Cancel</button><button className="rounded-xl bg-[var(--brand-primary)] px-5 py-2.5 text-sm font-bold text-white">Save profile</button></div>
           </form>
         </div>
       )}
 
       {/* Onboarding Preferences Modal */}
       {showOnboardingModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in text-[#0A0A0A]">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in text-[var(--color-ink)]">
           <div className="bg-white rounded-4xl max-w-lg w-full p-6 sm:p-8 shadow-2xl border border-gray-100 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center space-x-2 text-[#6C3BFF] font-black text-xs uppercase mb-1">
+            <div className="flex items-center space-x-2 text-[var(--brand-ink)] font-black text-xs uppercase mb-1">
               <Sparkles className="w-4 h-4" />
               <span>Placement Onboarding</span>
             </div>
-            <h3 className="text-2xl font-black text-[#0A0A0A]">Set Up Your Availability & Roles</h3>
+            <h3 className="text-2xl font-black text-[var(--color-ink)]">Set Up Your Availability & Roles</h3>
             <p className="text-xs text-gray-500 mt-1 mb-6">
               This helps our matching algorithm pair you with students during mutual free time.
             </p>
@@ -859,7 +859,7 @@ export default function SkillPassportPage() {
                         onClick={() => toggleDaySlot(day)}
                         className={`px-3 py-1.5 rounded-full text-xs font-extrabold transition-all ${
                           active
-                            ? 'bg-[#0A0A0A] text-white shadow-sm'
+                            ? 'bg-[var(--surface-inverse)] text-white shadow-sm'
                             : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
                         }`}
                       >
@@ -874,13 +874,13 @@ export default function SkillPassportPage() {
                 <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">
                   Target Roles
                 </label>
-                <div className="flex flex-wrap gap-2">{ROLE_OPTIONS.map(role=>{const selected=targetRolesInput.split(',').map(value=>value.trim()).includes(role);return <button key={role} type="button" aria-pressed={selected} onClick={()=>{const roles=targetRolesInput.split(',').map(value=>value.trim()).filter(Boolean);setTargetRolesInput(selected?roles.filter(value=>value!==role).join(', '):[...roles,role].join(', '));}} className={`rounded-full border px-3 py-2 text-[10px] font-bold ${selected?'border-[#6C3BFF] bg-[#6C3BFF] text-white':'border-gray-200 bg-white text-gray-600 hover:border-purple-300'}`}>{role}</button>;})}</div>
+                <div className="flex flex-wrap gap-2">{ROLE_OPTIONS.map(role=>{const selected=targetRolesInput.split(',').map(value=>value.trim()).includes(role);return <button key={role} type="button" aria-pressed={selected} onClick={()=>{const roles=targetRolesInput.split(',').map(value=>value.trim()).filter(Boolean);setTargetRolesInput(selected?roles.filter(value=>value!==role).join(', '):[...roles,role].join(', '));}} className={`rounded-full border px-3 py-2 text-[10px] font-bold ${selected?'border-[var(--brand-primary)] bg-[var(--brand-primary)] text-white':'border-gray-200 bg-white text-gray-600 hover:border-purple-300'}`}>{role}</button>;})}</div>
                 <input
                   type="text"
                   value={targetRolesInput.split(',').filter(role=>!ROLE_OPTIONS.includes(role.trim())).map(role=>role.trim()).join(', ')}
                   onChange={e => setTargetRolesInput([...targetRolesInput.split(',').map(role=>role.trim()).filter(role=>ROLE_OPTIONS.includes(role)),...e.target.value.split(',').map(role=>role.trim()).filter(Boolean)].join(', '))}
                   placeholder="Other role interests (optional)"
-                  className="mt-3 w-full p-3 rounded-2xl bg-[#F9F9FA] border border-gray-200 text-xs font-semibold"
+                  className="mt-3 w-full p-3 rounded-2xl bg-[var(--surface-muted)] border border-gray-200 text-xs font-semibold"
                 />
               </div>
 
@@ -894,21 +894,21 @@ export default function SkillPassportPage() {
                     value={handlesInput.github}
                     onChange={e => setHandlesInput({ ...handlesInput, github: e.target.value })}
                     placeholder="GitHub username (e.g. torvalds)"
-                    className="w-full p-2.5 rounded-xl bg-[#F9F9FA] border border-gray-200 text-xs font-mono"
+                    className="w-full p-2.5 rounded-xl bg-[var(--surface-muted)] border border-gray-200 text-xs font-mono"
                   />
                   <input
                     type="text"
                     value={handlesInput.leetcode}
                     onChange={e => setHandlesInput({ ...handlesInput, leetcode: e.target.value })}
                     placeholder="LeetCode username (e.g. neetcode)"
-                    className="w-full p-2.5 rounded-xl bg-[#F9F9FA] border border-gray-200 text-xs font-mono"
+                    className="w-full p-2.5 rounded-xl bg-[var(--surface-muted)] border border-gray-200 text-xs font-mono"
                   />
                   <input
                     type="text"
                     value={handlesInput.codeforces}
                     onChange={e => setHandlesInput({ ...handlesInput, codeforces: e.target.value })}
                     placeholder="Codeforces handle (e.g. tourist)"
-                    className="w-full p-2.5 rounded-xl bg-[#F9F9FA] border border-gray-200 text-xs font-mono"
+                    className="w-full p-2.5 rounded-xl bg-[var(--surface-muted)] border border-gray-200 text-xs font-mono"
                   />
                 </div>
               </div>
@@ -916,7 +916,7 @@ export default function SkillPassportPage() {
               <button
                 type="button"
                 onClick={handleSaveOnboarding}
-                className="w-full py-3.5 rounded-2xl bg-[#6C3BFF] text-white font-extrabold text-sm hover:bg-[#5826ee] shadow-wollo-pop transition-all mt-4"
+                className="w-full py-3.5 rounded-2xl bg-[var(--brand-primary)] text-white font-extrabold text-sm hover:bg-[var(--brand-strong)] shadow-wollo-pop transition-all mt-4"
               >
                 Save & Continue to Passport →
               </button>
