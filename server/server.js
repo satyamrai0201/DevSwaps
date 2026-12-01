@@ -5,8 +5,6 @@ const cors = require('cors');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 const { Server } = require('socket.io');
-const WebSocket = require('ws');
-const { setupWSConnection } = require('y-websocket/bin/utils');
 
 const { connectDB } = require('./config/db');
 const { initSnapshotCron } = require('./services/cronService');
@@ -26,6 +24,8 @@ const interviewRoutes = require('./routes/interviewRoutes');
 const statsRoutes = require('./routes/statsRoutes');
 const activityRoutes = require('./routes/activityRoutes');
 const projectRoutes = require('./routes/projectRoutes');
+const meetingRoutes = require('./routes/meetingRoutes');
+const { socketRoom } = require('./controllers/meetingController');
 
 const app = express();
 const server = http.createServer(app);
@@ -138,39 +138,29 @@ io.on('connection', (socket) => {
     }
   });
 
+  socket.on('join:meeting', async ({ meetingId, meetingType } = {}) => {
+    if (!meetingId || !['session', 'interview'].includes(meetingType)) return;
+    try {
+      const table = meetingType === 'session' ? 'session_requests' : 'recruiter_interviews';
+      const record = throwIfError(await getSupabase().from(table).select('*').eq('id', meetingId).maybeSingle());
+      if (!record || record.status !== 'accepted') return;
+      const members = meetingType === 'session' ? [record.from_user, record.to_user] : [record.recruiter_id, record.student_id];
+      if (!members.includes(socket.data.user.id)) return;
+      socket.join(socketRoom(meetingType, meetingId));
+    } catch {
+      socket.emit('meeting:error', { message: 'Could not connect to meeting updates' });
+    }
+  });
+
+  socket.on('leave:meeting', ({ meetingId, meetingType } = {}) => {
+    if (!meetingId || !['session', 'interview'].includes(meetingType)) return;
+    const room = socketRoom(meetingType, meetingId);
+    if (socket.rooms.has(room)) socket.leave(room);
+  });
+
   socket.on('disconnect', () => {
     // Clean up
   });
-});
-
-// Yjs WebSocket Server on /yjs (rewritten to /api/yjs for Vercel Functions).
-const yWss = new WebSocket.Server({ noServer: true });
-yWss.on('connection', (conn, req) => {
-  setupWSConnection(conn, req);
-});
-
-// Handle HTTP Upgrade for Yjs WebSocket and Socket.io
-server.on('upgrade', async (request, socket, head) => {
-  const url = new URL(request.url, 'http://localhost');
-  const yjsPath = isVercel ? '/api/yjs/' : '/yjs/';
-  if (!url.pathname.startsWith(yjsPath)) return; // Socket.io handles its own upgrades.
-  try {
-    await initializeDatabase();
-    const token = url.searchParams.get('token');
-    const roomId = decodeURIComponent(url.pathname.slice(yjsPath.length));
-    if (!token || !roomId) throw new Error('Missing room credentials');
-    const appSession = await getSession(token);
-    if (!appSession) throw new Error('Invalid session');
-    const session = throwIfError(await getSupabase().from('session_requests')
-      .select('from_user,to_user,status').eq('room_id', roomId).maybeSingle());
-    if (!session || session.status !== 'accepted' || ![session.from_user, session.to_user].includes(appSession.user_id)) {
-      throw new Error('Not a session participant');
-    }
-    yWss.handleUpgrade(request, socket, head, ws => yWss.emit('connection', ws, request));
-  } catch {
-    socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n');
-    socket.destroy();
-  }
 });
 
 // API Routes Mounting
@@ -186,6 +176,7 @@ app.use('/api/interviews', interviewRoutes);
 app.use('/api/stats', statsRoutes);
 app.use('/api/activity', activityRoutes);
 app.use('/api/projects', projectRoutes);
+app.use('/api/meetings', meetingRoutes);
 
 // Health check endpoint
 app.get('/', (req, res) => {
@@ -222,7 +213,6 @@ async function start() {
 
   server.listen(PORT, () => {
     console.log(`[DevSwap Server] Running on http://localhost:${PORT}`);
-    console.log(`[DevSwap Yjs WS] WebSocket live on ws://localhost:${PORT}/yjs`);
   });
 }
 

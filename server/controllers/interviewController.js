@@ -1,4 +1,5 @@
 const { getSupabase, mapProfile, throwIfError } = require('../services/supabase');
+const { createDailyRoom } = require('../services/dailyMeetings');
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 function validSchedule(value) {
@@ -13,10 +14,6 @@ function validSchedule(value) {
     if (value.date < today || (value.date === today && value.time <= `${parts.hour}:${parts.minute}`)) return null;
   } catch { return null; }
   return { date: value.date, day: value.day, time: value.time, timezone };
-}
-function safeMeetUrl(value) {
-  try { const url = new URL(String(value || '')); return url.protocol === 'https:' && url.hostname === 'meet.google.com' ? url.toString() : ''; }
-  catch { return ''; }
 }
 async function notify(req, userId, type, title, message, interviewId) {
   try {
@@ -70,12 +67,15 @@ async function respond(req, res) {
     if (row.student_id !== req.user._id) return res.status(403).json({ message: 'Only the invited student can respond' });
     if (row.status !== 'pending') return res.status(409).json({ message: 'This invitation has already been answered' });
     if (!['accept', 'decline'].includes(req.body.action)) return res.status(400).json({ message: 'Choose accept or decline' });
-    const meetUrl = safeMeetUrl(req.body.meetUrl);
-    if (req.body.meetUrl && !meetUrl) return res.status(400).json({ message: 'Meeting links must be secure Google Meet links' });
-    const updated = throwIfError(await db.from('recruiter_interviews').update({ status: req.body.action === 'accept' ? 'accepted' : 'declined', ...(meetUrl ? { meet_url: meetUrl, calendar_event_id: String(req.body.calendarEventId || '').slice(0, 512) } : {}), responded_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq('id', row.id).select('*').single());
+    const updated = throwIfError(await db.from('recruiter_interviews').update({ status: req.body.action === 'accept' ? 'accepted' : 'declined', responded_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq('id', row.id).select('*').single());
+    let meetingSetupMessage = '';
+    if (req.body.action === 'accept') {
+      try { await createDailyRoom('interview', updated); }
+      catch (error) { meetingSetupMessage = error.message; }
+    }
     const name = req.user.company || req.user.name;
     await notify(req, row.recruiter_id, req.body.action === 'accept' ? 'INTERVIEW_ACCEPTED' : 'INTERVIEW_DECLINED', `Interview ${req.body.action}ed`, `${req.user.name} ${req.body.action}ed your interview invitation.`, row.id);
-    return res.json({ interview: updated, message: req.body.action === 'accept' ? `Interview with ${name} accepted` : 'Interview declined' });
+    return res.json({ interview: updated, meetingSetupMessage, message: req.body.action === 'accept' ? `Interview with ${name} accepted` : 'Interview declined' });
   } catch (error) { console.error('[Interview respond]', error.message); return res.status(500).json({ message: 'Could not respond to interview invitation' }); }
 }
 

@@ -85,7 +85,7 @@ async function migrate() {
     to_user: userIds.get(String(row.toUser)), topics_offered: row.topicsOffered || [],
     topics_requested: row.topicsRequested || [], proposed_time: row.proposedTime || {},
     message: row.message || '', status: row.status, room_id: row.roomId || `migrated-${sessionIds.get(String(row._id))}`,
-    checklist: row.checklist || [], shared_notes: row.sharedNotes || '', code_snippet: row.codeSnippet || {},
+    shared_notes: row.sharedNotes || '', meeting_code: row.codeSnippet || { language: 'javascript', code: '' },
     completed_at: row.completedAt || null, created_at: row.createdAt || new Date().toISOString()
   })).filter(row => row.from_user && row.to_user), 'id');
   await batches(db, 'ratings', [...ratingsBySessionAndRater.values()].map(row => ({

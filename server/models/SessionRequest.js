@@ -32,10 +32,6 @@ const SessionRequestSchema = new mongoose.Schema({
     required: true,
     unique: true
   },
-  checklist: [{
-    text: { type: String },
-    completed: { type: Boolean, default: false }
-  }],
   sharedNotes: {
     type: String,
     default: ''

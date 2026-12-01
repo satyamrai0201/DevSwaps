@@ -21,8 +21,6 @@
     "mongoose": "^8.3.1",
     "node-cron": "^3.0.3",
     "socket.io": "^4.7.5",
-    "ws": "^8.16.0",
-    "y-websocket": "^2.0.4",
     "yjs": "^13.6.14"
   },
   "devDependencies": {

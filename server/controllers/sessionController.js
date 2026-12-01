@@ -1,6 +1,7 @@
 const { randomBytes } = require('crypto');
 const { getSupabase, mapProfile, throwIfError } = require('../services/supabase');
 const { updateStudentReputation } = require('../services/matchingService');
+const { createDailyRoom, deleteDailyRoom } = require('../services/dailyMeetings');
 
 const roomId = () => `devswap-${randomBytes(10).toString('hex')}`;
 const WEEKDAYS = new Set(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']);
@@ -30,19 +31,11 @@ const mapSession = (row, profiles = {}) => ({
   toUser: profiles[row.to_user] || row.to_user,
   topicsOffered: row.topics_offered, topicsRequested: row.topics_requested,
   proposedTime: row.proposed_time, roomId: row.room_id,
-  meetUrl: row.meet_url || '',
-  sharedNotes: row.shared_notes, codeSnippet: row.code_snippet,
+  dailyRoomName: row.daily_room_name || null, dailyRoomUrl: row.daily_room_url || null,
+  meetingExpiresAt: row.meeting_expires_at || null,
+  sharedNotes: row.shared_notes, codeSnippet: row.meeting_code || row.code_snippet,
   completedAt: row.completed_at, createdAt: row.created_at
 });
-
-function validMeetUrl(value) {
-  if (!value) return '';
-  try {
-    const url = new URL(String(value));
-    return url.protocol === 'https:' && url.hostname === 'meet.google.com' && !url.username && !url.password
-      ? url.toString() : '';
-  } catch { return ''; }
-}
 
 async function addNotification(db, userId, type, title, message, data, io) {
   try {
@@ -84,16 +77,15 @@ async function requestSession(req, res) {
       proposed_time: schedule,
       status: demoMode ? 'accepted' : 'pending',
       message: String(message || `Hi ${target.name}, would you like to pair on ${topics.join(', ') || 'a coding topic'}?`).slice(0, 1000),
-      room_id: roomId(),
-      checklist: [
-        { text: `Review ${topics[0] || 'core concepts'}`, completed: false },
-        { text: 'Work through a problem together', completed: false },
-        { text: 'Discuss edge cases and complexity', completed: false },
-        { text: 'Share feedback and next steps', completed: false }
-      ]
+      room_id: roomId()
     }).select('*').single());
     if (!demoMode) await addNotification(db, toUserId, 'SESSION_REQUEST', 'New peer session request', `${req.user.name} invited you to a teaching session.`, { sessionId: session.id, fromUserId: req.user._id }, req.app.get('io'));
-    return res.status(201).json({ message: demoMode ? 'Demo room is ready' : 'Session request sent', demoMode, session: mapSession(session) });
+    let meetingSetupMessage = '';
+    if (demoMode) {
+      try { await createDailyRoom('session', session); }
+      catch (error) { meetingSetupMessage = error.message; }
+    }
+    return res.status(201).json({ message: demoMode ? 'Demo room is ready' : 'Session request sent', demoMode, meetingSetupMessage, session: mapSession(session) });
   } catch (error) {
     console.error('[RequestSession Error]', error.message);
     return res.status(500).json({ message: 'Failed to create session request' });
@@ -111,45 +103,24 @@ async function respondSession(req, res) {
     if (!['accept', 'decline', 'reschedule'].includes(action)) return res.status(400).json({ message: 'Choose accept, decline, or reschedule' });
     const schedule = action === 'reschedule' ? validateScheduledTime(proposedTime) : (proposedTime ? validateScheduledTime(proposedTime) : null);
     if ((action === 'reschedule' || proposedTime) && !schedule) return res.status(400).json({ message: 'Choose a valid date, time, and time zone' });
-    const meetUrl = validMeetUrl(req.body.meetUrl);
-    if (req.body.meetUrl && !meetUrl) return res.status(400).json({ message: 'Meeting links must be secure Google Meet links' });
-    const updates = action === 'accept' ? { status: 'accepted', ...(schedule ? { proposed_time: schedule } : {}), ...(meetUrl ? { meet_url: meetUrl, calendar_event_id: String(req.body.calendarEventId || '').slice(0, 512) } : {}) }
+    const updates = action === 'accept' ? { status: 'accepted', ...(schedule ? { proposed_time: schedule } : {}) }
       : action === 'decline' ? { status: 'declined' } : { proposed_time: schedule };
     const updated = throwIfError(await db.from('session_requests').update(updates).eq('id', session.id).select('*').single());
+    let meetingSetupMessage = '';
+    if (action === 'accept') {
+      try { await createDailyRoom('session', updated); }
+      catch (error) { meetingSetupMessage = error.message; }
+    }
     if (action !== 'reschedule') {
       const title = action === 'accept' ? 'Session request accepted' : 'Session request declined';
       const message = action === 'accept' ? `${req.user.name} accepted your session request.` : `${req.user.name} is unavailable for this request.`;
       await addNotification(db, session.from_user, action === 'accept' ? 'SESSION_ACCEPTED' : 'SESSION_DECLINED', title, message, { sessionId: session.id, roomId: session.room_id }, req.app.get('io'));
     }
     const [from, to] = await Promise.all([db.from('profiles').select('*').eq('id', session.from_user).single(), db.from('profiles').select('*').eq('id', session.to_user).single()]);
-    return res.json({ message: `Session ${action}ed`, session: mapSession(updated, { [session.from_user]: mapProfile(throwIfError(from)), [session.to_user]: mapProfile(throwIfError(to)) }) });
+    return res.json({ message: `Session ${action}ed`, meetingSetupMessage, session: mapSession(updated, { [session.from_user]: mapProfile(throwIfError(from)), [session.to_user]: mapProfile(throwIfError(to)) }) });
   } catch (error) {
     console.error('[RespondSession Error]', error.message);
     return res.status(500).json({ message: 'Failed to update session' });
-  }
-}
-
-async function updateSessionMeeting(req, res) {
-  try {
-    const db = getSupabase();
-    const session = throwIfError(await db.from('session_requests').select('*').eq('id', req.params.id).maybeSingle());
-    if (!session) return res.status(404).json({ message: 'Session not found' });
-    if (![session.from_user, session.to_user].includes(req.user._id)) return res.status(403).json({ message: 'You are not a participant in this session' });
-    if (session.status !== 'accepted') return res.status(409).json({ message: 'Create a Meet link after the session is accepted' });
-    const meetUrl = validMeetUrl(req.body?.meetUrl);
-    if (!meetUrl) return res.status(400).json({ message: 'Add a secure Google Meet link' });
-    if (session.meet_url && session.meet_url !== meetUrl) return res.status(409).json({ message: 'A Google Meet link is already attached to this session' });
-    const updated = throwIfError(await db.from('session_requests').update({
-      meet_url: meetUrl,
-      calendar_event_id: String(req.body?.calendarEventId || '').slice(0, 512)
-    }).eq('id', session.id).select('*').single());
-    const peerId = session.from_user === req.user._id ? session.to_user : session.from_user;
-    await addNotification(db, peerId, 'SESSION_MEET_READY', 'Your Google Meet is ready', `${req.user.name} added a Google Meet link to your session.`, { sessionId: session.id, roomId: session.room_id }, req.app.get('io'));
-    req.app.get('io')?.to(`room_${session.room_id}`).emit('session:meeting', { meetUrl });
-    return res.json({ message: 'Google Meet link saved', session: mapSession(updated) });
-  } catch (error) {
-    console.error('[UpdateSessionMeeting Error]', error.message);
-    return res.status(500).json({ message: 'Could not save the Google Meet link' });
   }
 }
 
@@ -190,26 +161,6 @@ async function getSessionById(req, res) {
   }
 }
 
-async function updateRoomState(req, res) {
-  try {
-    const db = getSupabase();
-    const session = throwIfError(await db.from('session_requests').select('*').eq('id', req.params.id).maybeSingle());
-    if (!session) return res.status(404).json({ message: 'Session not found' });
-    if (![session.from_user, session.to_user].includes(req.user._id)) return res.status(403).json({ message: 'You are not a participant in this session' });
-    if (session.status !== 'accepted') return res.status(409).json({ message: 'The shared room is available after the request is accepted' });
-    const updates = {};
-    if (req.body.checklist !== undefined) updates.checklist = Array.isArray(req.body.checklist) ? req.body.checklist.slice(0, 30) : [];
-    if (req.body.sharedNotes !== undefined) updates.shared_notes = String(req.body.sharedNotes).slice(0, 20000);
-    if (req.body.codeSnippet !== undefined) updates.code_snippet = req.body.codeSnippet;
-    const updated = throwIfError(await db.from('session_requests').update(updates).eq('id', session.id).select('*').single());
-    req.app.get('io')?.to(`room_${session.room_id}`).emit('room:updated', { checklist: updated.checklist, sharedNotes: updated.shared_notes, codeSnippet: updated.code_snippet });
-    return res.json({ message: 'Room updated', session: mapSession(updated) });
-  } catch (error) {
-    console.error('[UpdateRoomState Error]', error.message);
-    return res.status(500).json({ message: 'Failed to update room state' });
-  }
-}
-
 async function completeSession(req, res) {
   try {
     const db = getSupabase();
@@ -219,6 +170,8 @@ async function completeSession(req, res) {
     if (session.status !== 'accepted') return res.status(409).json({ message: 'Only accepted sessions can be completed' });
     const completed = throwIfError(await db.from('session_requests').update({ status: 'completed', completed_at: new Date().toISOString() }).eq('id', session.id).select('*').single());
     const [fromReputation, toReputation] = await Promise.all([session.from_user, session.to_user].map(updateStudentReputation));
+    try { await deleteDailyRoom(session.daily_room_name); }
+    catch (error) { console.error('[End Daily room]', error.message); }
     req.app.get('io')?.to(`room_${session.room_id}`).emit('session:ended', { sessionId: session.id });
     return res.json({ message: 'Session marked as completed', session: mapSession(completed), reputation: { [session.from_user]: fromReputation, [session.to_user]: toReputation } });
   } catch (error) {
@@ -227,4 +180,4 @@ async function completeSession(req, res) {
   }
 }
 
-module.exports = { requestSession, respondSession, getMySessions, getSessionById, updateSessionMeeting, updateRoomState, completeSession };
+module.exports = { requestSession, respondSession, getMySessions, getSessionById, completeSession };
