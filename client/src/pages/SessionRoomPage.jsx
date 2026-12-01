@@ -21,7 +21,6 @@ import {
   Star,
   CheckCircle2,
   X,
-  ShieldCheck,
   ChevronRight,
   Maximize2,
   PlayCircle
@@ -399,10 +398,7 @@ export default function SessionRoomPage() {
           </div>
           <div>
             <div className="flex items-center space-x-2">
-              <span className="font-extrabold text-sm text-white">Session Room</span>
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-white/10 text-[var(--brand-ink)]">
-                Live
-              </span>
+              <span className="font-bold text-sm text-white">Session</span>
             </div>
             <p className="text-[10px] text-gray-400 hidden sm:block">
               Pairing with <strong className="text-white">{peer.name}</strong>{peer.college ? ` · ${peer.college}` : ''}
@@ -411,17 +407,19 @@ export default function SessionRoomPage() {
         </div>
 
         {/* Center Countdown Timer */}
-        <div className="flex items-center space-x-2 bg-black/40 px-3.5 py-1.5 rounded-full border border-white/10 text-xs font-mono">
+        <div className="flex items-center space-x-2 px-2.5 py-1 rounded-lg text-xs font-mono">
           <Clock className="w-3.5 h-3.5 text-[var(--accent)]" />
           <span className="font-black text-sm text-white">{formatTimer(timeLeft)}</span>
           <button
             onClick={() => setTimerRunning(!timerRunning)}
+            aria-label={timerRunning ? 'Pause timer' : 'Start timer'}
             className="p-1 rounded-full hover:bg-white/10 text-gray-400 hover:text-white"
           >
             {timerRunning ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
           </button>
           <button
             onClick={() => { setTimeLeft(2700); setTimerRunning(false); }}
+            aria-label="Reset timer"
             className="p-1 rounded-full hover:bg-white/10 text-gray-400 hover:text-white"
           >
             <RotateCcw className="w-3 h-3" />
@@ -430,7 +428,6 @@ export default function SessionRoomPage() {
 
         {/* Right Action: End Session */}
         <div className="flex items-center space-x-3">
-          {session.meetUrl && isMeetJoinOpen(session.proposedTime) && <a href={session.meetUrl} target="_blank" rel="noreferrer" className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-1.5"><Video className="w-3.5 h-3.5"/><span>Join Google Meet</span></a>}
           {calendarUrl && <a href={calendarUrl} target="_blank" rel="noreferrer" className="hidden sm:flex px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs items-center gap-1.5">
             <CalendarDays className="w-3.5 h-3.5" />
             <span>Calendar</span>
@@ -448,36 +445,26 @@ export default function SessionRoomPage() {
       <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-0 overflow-hidden">
         {/* LEFT PANE: Google Meet handoff */}
         <div className="lg:col-span-3 bg-[var(--editor-base)] border-r border-white/10 flex flex-col h-full overflow-hidden">
-          <div className="px-4 py-2 bg-[var(--editor-panel)] border-b border-white/10 flex items-center justify-between">
-            <span className="text-xs font-bold text-gray-300 flex items-center space-x-1.5">
+          <div className="px-4 py-2.5 border-b border-white/10 flex items-center justify-between">
+            <span className="text-xs font-semibold text-gray-300 flex items-center gap-2">
               <Video className="w-3.5 h-3.5 text-[var(--brand-ink)]" />
-              <span>Google Meet</span>
+              <span>Meet</span>
             </span>
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+            <span className={`h-1.5 w-1.5 rounded-full ${session.meetUrl ? 'bg-emerald-400' : 'bg-gray-500'}`} />
           </div>
 
-          <div className="flex-1 w-full bg-[var(--editor-surface)] p-5 flex flex-col items-center justify-center text-center gap-4">
-            <div className="w-16 h-16 rounded-3xl bg-emerald-500/15 text-emerald-300 grid place-items-center"><Video className="w-8 h-8"/></div>
-            <div><h2 className="text-lg font-bold">Meet your peer face to face</h2><p className="text-xs text-gray-400 mt-2">The meeting link is shared with both participants and added to Google Calendar.</p></div>
-            {session.meetUrl ? (isMeetJoinOpen(session.proposedTime) ? <a href={session.meetUrl} target="_blank" rel="noreferrer" className="rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white px-5 py-3 text-sm font-bold">Join Google Meet</a> : <p className="rounded-xl bg-emerald-500/10 px-4 py-3 text-sm font-semibold text-emerald-200">Meet opens 10 minutes before the scheduled time.</p>) : <button onClick={createMeet} disabled={meetBusy} className="rounded-xl bg-[var(--brand-primary)] hover:bg-violet-500 disabled:opacity-60 text-white px-5 py-3 text-sm font-bold">{meetBusy ? 'Creating secure meeting…' : 'Create Google Meet'}</button>}
-            {meetMessage && <p role="status" className="max-w-sm text-xs text-gray-300">{meetMessage}</p>}
-            {!session.meetUrl && <p className="max-w-sm text-[11px] text-gray-500">Google will ask you to grant Calendar access when you create the meeting. Your session can continue if you skip it.</p>}
-          </div>
-
-          {/* Peer Quick Card Below Video */}
-          <div className="p-3 bg-[var(--editor-panel)] border-t border-white/10 flex items-center space-x-3">
-            <img
-              src={peer.avatar || `https://api.dicebear.com/7.x/bottts/svg?seed=${peer.name}`}
-              alt={peer.name}
-              className="w-9 h-9 rounded-xl bg-white border border-gray-700 p-0.5"
-            />
-            <div className="text-xs flex-1 truncate">
-              <span className="font-bold text-white block truncate">{peer.name}</span>
-              <span className="text-[10px] text-gray-400 block truncate">{peer.college}</span>
-            </div>
-            {peer.badges?.some(b => b.id === 'verified_mentor') && (
-              <ShieldCheck className="w-4 h-4 text-[var(--brand-ink)] flex-shrink-0" title="Verified Mentor" />
-            )}
+          <div className="flex-1 w-full bg-[var(--editor-surface)] p-5 flex flex-col items-center justify-center text-center gap-3">
+            {session.meetUrl ? <>
+              <p className="text-sm font-medium text-gray-300">Meet link ready</p>
+              {isMeetJoinOpen(session.proposedTime)
+                ? <a href={session.meetUrl} target="_blank" rel="noreferrer" className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-500">Join Meet</a>
+                : <p className="text-xs text-gray-500">Available 10 minutes before start</p>}
+            </> : <>
+              <p className="text-sm text-gray-400">No meeting link yet</p>
+              <button onClick={createMeet} disabled={meetBusy} className="rounded-lg bg-[var(--brand-primary)] px-4 py-2 text-sm font-semibold text-white hover:bg-[var(--brand-strong)] disabled:opacity-60">{meetBusy ? 'Creating…' : 'Create Meet link'}</button>
+              {meetMessage && <p role="status" className="max-w-xs text-xs text-gray-400">{meetMessage}</p>}
+              <p className="text-[11px] text-gray-500">Calendar permission is required.</p>
+            </>}
           </div>
         </div>
 
@@ -533,7 +520,7 @@ export default function SessionRoomPage() {
           {/* Bottom Execution Console */}
           <div className="h-28 bg-[var(--editor-panel)] border-t border-white/10 p-3 flex flex-col flex-shrink-0">
             <div className="flex items-center justify-between text-[11px] text-gray-400 font-bold mb-1">
-              <span>Execution Output & Test Result:</span>
+              <span>Output</span>
               <button
                 onClick={() => setConsoleOutput('')}
                 className="text-[10px] text-gray-500 hover:text-white"
@@ -552,34 +539,29 @@ export default function SessionRoomPage() {
           {/* Checklist Section */}
           <div className="flex-1 p-4 border-b border-white/10 flex flex-col overflow-hidden">
             <div className="flex items-center justify-between mb-3">
-              <span className="text-xs font-black uppercase tracking-wider text-gray-300 flex items-center space-x-1.5">
+              <span className="text-xs font-semibold text-gray-300 flex items-center gap-2">
                 <ListTodo className="w-3.5 h-3.5 text-[var(--accent)]" />
-                <span>Session Checklist</span>
+                <span>Checklist</span>
               </span>
               <span className="text-[10px] text-gray-400 font-mono">
                 {checklist.filter(c => c.completed).length} / {checklist.length}
               </span>
             </div>
 
-            <div className="flex-1 overflow-y-auto space-y-2 pr-1">
+            <div className="flex-1 overflow-y-auto divide-y divide-white/10 pr-1">
               {checklist.map((item, idx) => (
-                <div
+                <label
                   key={idx}
-                  onClick={() => toggleChecklist(idx)}
-                  className={`p-2.5 rounded-xl border cursor-pointer transition-colors text-xs flex items-start space-x-2.5 ${
-                    item.completed
-                      ? 'bg-emerald-950/30 border-emerald-800 text-emerald-300 line-through opacity-70'
-                      : 'bg-[var(--editor-panel)] border-white/10 text-gray-200 hover:bg-[var(--editor-header)]'
-                  }`}
+                  className={`py-2.5 cursor-pointer text-xs flex items-start gap-2.5 ${item.completed ? 'text-gray-500 line-through' : 'text-gray-200'}`}
                 >
                   <input
                     type="checkbox"
                     checked={item.completed}
-                    onChange={() => {}}
-                    className="mt-0.5 rounded text-[var(--brand-ink)]"
+                    onChange={() => toggleChecklist(idx)}
+                    className="mt-0.5 rounded accent-[var(--brand-primary)]"
                   />
-                  <span className="flex-1 select-none">{item.text}</span>
-                </div>
+                  <span className="flex-1">{item.text}</span>
+                </label>
               ))}
             </div>
 
@@ -588,11 +570,13 @@ export default function SessionRoomPage() {
                 type="text"
                 value={newCheckItem}
                 onChange={e => setNewCheckItem(e.target.value)}
-                placeholder="Add sub-topic..."
+                placeholder="Add item…"
+                aria-label="New checklist item"
                 className="flex-1 bg-[var(--editor-panel)] border border-white/15 px-2.5 py-1.5 rounded-lg text-xs text-white focus:outline-none"
               />
               <button
                 type="submit"
+                aria-label="Add checklist item"
                 className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-bold text-white"
               >
                 +
@@ -602,14 +586,14 @@ export default function SessionRoomPage() {
 
           {/* Shared Notes Section */}
           <div className="h-56 p-4 flex flex-col flex-shrink-0">
-            <span className="text-xs font-black uppercase tracking-wider text-gray-300 flex items-center space-x-1.5 mb-2">
+            <span className="text-xs font-semibold text-gray-300 flex items-center gap-2 mb-2">
               <FileText className="w-3.5 h-3.5 text-[var(--brand-ink)]" />
-              <span>Shared Notes & Complexity</span>
+              <span>Shared notes</span>
             </span>
             <textarea
               value={sharedNotes}
               onChange={e => handleNotesChange(e.target.value)}
-              placeholder="Jot down time/space complexity, recurrence relation, or follow-up tips..."
+              placeholder="Complexity, key decisions, next steps…"
               className="flex-1 bg-[var(--editor-panel)] border border-white/10 rounded-xl p-2.5 text-xs text-gray-200 resize-none focus:outline-none focus:border-[var(--brand-primary)]"
             />
           </div>
