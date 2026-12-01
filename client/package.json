@@ -9,6 +9,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@daily-co/daily-js": "^0.95.0",
     "@monaco-editor/react": "^4.6.0",
     "axios": "^1.6.8",
     "canvas-confetti": "^1.9.2",
@@ -23,7 +24,7 @@
     "socket.io-client": "^4.7.5",
     "tailwind-merge": "^2.2.2",
     "y-monaco": "^0.1.6",
-    "y-websocket": "^2.0.4",
+    "y-protocols": "^1.0.7",
     "yjs": "^13.6.14"
   },
   "devDependencies": {

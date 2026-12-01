@@ -1,10 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import Navbar from '../components/Navbar';
 import api from '../services/api';
-import { createGoogleMeetEvent } from '../services/googleMeet';
-import { isMeetJoinOpen } from '../services/sessionLinks';
 import { useAuth } from '../context/AuthContext';
 import { CalendarDays, Video, BriefcaseBusiness } from 'lucide-react';
+import { Link } from 'react-router-dom';
 
 function when(value) {
   if (!value?.date || !value?.time) return 'Time not set';
@@ -32,16 +31,9 @@ export default function InterviewsPage() {
   const respond = async (item, action) => {
     setBusy(item.id);
     setNotice('');
-    let event = {};
-    let calendarFallback = '';
-    if (action === 'accept') {
-      try {
-        event = await createGoogleMeetEvent({ title: `DevSwap interview with ${item.recruiter?.company || item.recruiter?.name || 'recruiter'}`, description: item.message || 'Interview scheduled through DevSwap.', proposedTime: item.proposed_time, attendeeEmail: item.recruiter?.email });
-      } catch (e) { calendarFallback = `${e.message} Your response will still be saved; contact the recruiter to arrange the call.`; }
-    }
     try {
-      const { data } = await api.put(`/interviews/${item.id}/respond`, { action, ...event });
-      setNotice([data.message || 'Response sent.', calendarFallback].filter(Boolean).join(' '));
+      const { data } = await api.put(`/interviews/${item.id}/respond`, { action });
+      setNotice([data.message, data.meetingSetupMessage].filter(Boolean).join(' '));
       await load();
     } catch (e) { setError(e.response?.data?.message || 'Could not update this invitation.'); }
     finally { setBusy(''); }
@@ -59,7 +51,7 @@ export default function InterviewsPage() {
           <div className="flex items-start justify-between gap-3"><div className="flex items-center gap-3"><img src={person?.avatar || `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(person?.name || 'DevSwap')}`} alt="" className="h-12 w-12 rounded-2xl bg-gray-100"/><div><h2 className="font-extrabold text-gray-900">{person?.name || (recruiter ? 'Student' : 'Recruiter')}</h2><p className="text-xs text-gray-500">{recruiter ? person?.college : person?.company || 'Recruiter'}</p></div></div><span className={`rounded-full px-2.5 py-1 text-[11px] font-bold capitalize ${item.status === 'accepted' ? 'bg-emerald-100 text-emerald-800' : item.status === 'pending' ? 'bg-amber-100 text-amber-800' : 'bg-gray-100 text-gray-600'}`}>{item.status}</span></div>
           <p className="mt-4 flex items-center gap-2 text-sm text-gray-700"><CalendarDays className="h-4 w-4 text-violet-600"/>{when(item.proposed_time)}</p>
           {item.message && <p className="mt-3 rounded-xl bg-gray-50 p-3 text-sm text-gray-600">{item.message}</p>}
-          <div className="mt-4 flex flex-wrap gap-2">{!recruiter && item.status === 'pending' && <><button disabled={busy === item.id} onClick={() => respond(item, 'accept')} className="rounded-xl bg-violet-600 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{busy === item.id ? 'Confirming…' : 'Accept & create Meet'}</button><button disabled={busy === item.id} onClick={() => respond(item, 'decline')} className="rounded-xl border border-gray-200 px-4 py-2 text-sm font-bold text-gray-700">Decline</button></>}{item.meet_url && isMeetJoinOpen(item.proposed_time) && <a href={item.meet_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-bold text-white"><Video className="h-4 w-4"/>Join Google Meet</a>}{item.meet_url && !isMeetJoinOpen(item.proposed_time) && <span className="rounded-xl bg-emerald-50 px-4 py-2 text-sm font-semibold text-emerald-800">Meet opens 10 minutes before</span>}</div>
+          <div className="mt-4 flex flex-wrap gap-2">{!recruiter && item.status === 'pending' && <><button disabled={busy === item.id} onClick={() => respond(item, 'accept')} className="rounded-xl bg-violet-600 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{busy === item.id ? 'Confirming…' : 'Accept invitation'}</button><button disabled={busy === item.id} onClick={() => respond(item, 'decline')} className="rounded-xl border border-gray-200 px-4 py-2 text-sm font-bold text-gray-700">Decline</button></>}{item.status === 'accepted' && <Link to={`/meeting/${item.id}`} className="inline-flex items-center gap-2 rounded-xl bg-violet-600 px-4 py-2 text-sm font-bold text-white"><Video className="h-4 w-4"/>Open interview room</Link>}</div>
         </article>;
       })}</div>}
     </section>

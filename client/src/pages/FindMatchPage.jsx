@@ -349,7 +349,7 @@ export default function FindMatchPage() {
                   />
                 </div>
               </div>
-              <p className="text-[11px] font-normal text-gray-500">Time uses your local time zone ({Intl.DateTimeFormat().resolvedOptions().timeZone}). The session room includes video and collaborative coding.{requestModalCandidate.user.isSample ? ' Demo mode opens a sample room immediately.' : ' A room and calendar invite are ready when your peer accepts.'}</p>
+              <p className="text-[11px] font-normal text-gray-500">Time uses your local time zone ({Intl.DateTimeFormat().resolvedOptions().timeZone}). The session room includes video and collaborative coding.{requestModalCandidate.user.isSample ? ' Demo mode opens a sample room immediately.' : ' Your private room is ready when your peer accepts.'}</p>
 
               <div>
                 <label className="block text-gray-700 uppercase tracking-wider text-[10px] font-bold mb-1">

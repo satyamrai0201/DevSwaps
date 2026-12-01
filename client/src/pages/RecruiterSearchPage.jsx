@@ -539,7 +539,7 @@ export default function RecruiterSearchPage() {
 
             <form onSubmit={sendInterviewInvite} className="rounded-2xl border border-violet-200 bg-violet-50 p-4 mb-5">
               <h4 className="text-sm font-extrabold text-gray-900">Invite to an interview</h4>
-              <p className="text-xs text-gray-600 mt-1 mb-3">Choose a time in your local time zone. The student will receive an invitation and can accept it with a Google Meet link.</p>
+              <p className="text-xs text-gray-600 mt-1 mb-3">Choose a time in your local time zone. The student will receive an invitation and can join a private DevSwap interview room.</p>
               <div className="grid sm:grid-cols-[1fr_1.4fr_auto] gap-2">
                 <input aria-label="Interview date and time" type="datetime-local" required value={interviewDateTime} onChange={event => setInterviewDateTime(event.target.value)} className="min-w-0 rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs" />
                 <input aria-label="Interview message" value={interviewMessage} onChange={event => setInterviewMessage(event.target.value)} maxLength={1000} placeholder="Optional note about the role" className="min-w-0 rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs" />

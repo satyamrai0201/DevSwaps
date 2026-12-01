@@ -10,7 +10,6 @@
   },
   "rewrites": [
     { "source": "/socket.io/:path*", "destination": "/api/index?__devswap_path=socket.io/:path*" },
-    { "source": "/yjs/:path*", "destination": "/api/index?__devswap_path=yjs/:path*" },
     { "source": "/api", "destination": "/api/index?__devswap_path=" },
     { "source": "/api/:path*", "destination": "/api/index?__devswap_path=:path*" },
     { "source": "/(.*)", "destination": "/index.html" }

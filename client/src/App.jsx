@@ -15,7 +15,7 @@ const SkillPassportPage = lazy(() => import('./pages/SkillPassportPage'));
 const PublicPassportPage = lazy(() => import('./pages/PublicPassportPage'));
 const FindMatchPage = lazy(() => import('./pages/FindMatchPage'));
 const SessionsPage = lazy(() => import('./pages/SessionsPage'));
-const SessionRoomPage = lazy(() => import('./pages/SessionRoomPage'));
+const MeetingRoomPage = lazy(() => import('./pages/MeetingRoomPage'));
 const RecruiterSearchPage = lazy(() => import('./pages/RecruiterSearchPage'));
 const ShortlistsPage = lazy(() => import('./pages/ShortlistsPage'));
 const RecruiterProfilePage = lazy(() => import('./pages/RecruiterProfilePage'));
@@ -44,13 +44,14 @@ export default function App() {
               <Route path="/passport" element={<SkillPassportPage />} />
               <Route path="/matches" element={<FindMatchPage />} />
               <Route path="/sessions" element={<SessionsPage />} />
-              <Route path="/session/:id" element={<SessionRoomPage />} />
+              <Route path="/session/:id" element={<MeetingRoomPage />} />
               <Route path="/projects" element={<StudentProjectsPage />} />
             </Route>
 
             {/* Interview invitations are shared by both account roles. */}
             <Route element={<ProtectedRoute allowedRoles={['STUDENT', 'RECRUITER']} />}>
               <Route path="/interviews" element={<InterviewsPage />} />
+              <Route path="/meeting/:id" element={<MeetingRoomPage />} />
             </Route>
 
             {/* Recruiter Protected Routes */}

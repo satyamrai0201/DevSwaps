@@ -2,8 +2,6 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import Navbar from '../components/Navbar';
 import api from '../services/api';
-import { getCalendarUrl, isMeetJoinOpen } from '../services/sessionLinks';
-import { createGoogleMeetEvent } from '../services/googleMeet';
 import { useAuth } from '../context/AuthContext';
 import { useSocket } from '../context/SocketContext';
 import {
@@ -64,22 +62,8 @@ export default function SessionsPage() {
   const handleRespond = async (sessionId, action) => {
     setActionLoading(sessionId);
     try {
-      const pending = sessions.incoming.find(item => item._id === sessionId);
-      await api.put(`/sessions/${sessionId}/respond`, { action });
-      if (action === 'accept' && pending?.proposedTime) {
-        try {
-          const event = await createGoogleMeetEvent({
-            title: `DevSwap study session with ${pending.fromUser.name}`,
-            description: `Peer learning session on ${(pending.topicsRequested || []).join(', ')}`,
-            proposedTime: pending.proposedTime,
-            attendeeEmail: pending.fromUser.email
-          });
-          await api.put(`/sessions/${sessionId}/meeting`, event);
-          setActionMessage('Session accepted and Google Meet link added to both accounts.');
-        } catch (meetError) {
-          setActionMessage(`Session accepted. Google Meet could not be created: ${meetError.message} You can retry from the session room.`);
-        }
-      }
+      const { data } = await api.put(`/sessions/${sessionId}/respond`, { action });
+      if (action === 'accept') setActionMessage(data.meetingSetupMessage || 'Session accepted. Your in-app meeting room is ready.');
       await fetchSessions();
     } catch (err) {
       alert(err.response?.data?.message || 'Failed to update session');
@@ -196,23 +180,12 @@ export default function SessionsPage() {
                           </div>
 
                           <div className="flex items-center space-x-3">
-                            {getCalendarUrl(session, peer.name) && <a
-                              href={getCalendarUrl(session, peer.name)}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="px-4 py-3 rounded-2xl bg-white border border-gray-200 text-gray-800 text-xs font-bold hover:border-gray-400 flex items-center space-x-2"
-                            >
-                              <CalendarDays className="w-4 h-4" />
-                              <span>Add to Calendar</span>
-                            </a>}
-                            {session.meetUrl && isMeetJoinOpen(session.proposedTime) && <a href={session.meetUrl} target="_blank" rel="noreferrer" className="px-4 py-3 rounded-2xl bg-emerald-600 text-white text-xs font-bold flex items-center gap-2"><Video className="w-4 h-4"/><span>Join Google Meet</span></a>}
-                            {session.meetUrl && !isMeetJoinOpen(session.proposedTime) && <span className="px-4 py-3 rounded-2xl bg-emerald-50 text-emerald-800 text-xs font-bold">Meet opens 10 min before</span>}
                             <Link
-                              to={`/session/${session._id}`}
+                              to={`/meeting/${session._id}`}
                               className="px-6 py-3 rounded-2xl bg-[var(--brand-primary)] text-white text-xs font-black hover:bg-[var(--brand-strong)] shadow-wollo-pop transition-all flex items-center space-x-2 hover:scale-105 active:scale-95"
                             >
                               <Video className="w-4 h-4" />
-                              <span>Join Session Room</span>
+                              <span>Open meeting room</span>
                             </Link>
                           </div>
                         </div>
