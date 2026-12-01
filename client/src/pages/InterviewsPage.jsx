@@ -37,7 +37,7 @@ export default function InterviewsPage() {
     if (action === 'accept') {
       try {
         event = await createGoogleMeetEvent({ title: `DevSwap interview with ${item.recruiter?.company || item.recruiter?.name || 'recruiter'}`, description: item.message || 'Interview scheduled through DevSwap.', proposedTime: item.proposed_time, attendeeEmail: item.recruiter?.email });
-      } catch (e) { calendarFallback = `Calendar could not create a Meet link (${e.message}). Your response was still sent; contact the recruiter to arrange the call.`; }
+      } catch (e) { calendarFallback = `${e.message} Your response will still be saved; contact the recruiter to arrange the call.`; }
     }
     try {
       const { data } = await api.put(`/interviews/${item.id}/respond`, { action, ...event });

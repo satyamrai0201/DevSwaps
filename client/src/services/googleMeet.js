@@ -17,7 +17,12 @@ function requestCalendarToken() {
       include_granted_scopes: true,
       callback: (response) => {
         if (response.error || !response.access_token) {
-          reject(new Error(response.error_description || 'Google Calendar access was not granted.'));
+          const detail = response.error_description || '';
+          if (response.error === 'access_denied' || /not completed the google verification|currently being tested/i.test(detail)) {
+            reject(new Error('Google Calendar is still in testing. Ask the developer to add this Google account as a test user. Your interview response can still be saved.'));
+            return;
+          }
+          reject(new Error(detail || 'Google Calendar access was not granted.'));
           return;
         }
         resolve(response.access_token);

@@ -45,8 +45,12 @@ export default function App() {
               <Route path="/matches" element={<FindMatchPage />} />
               <Route path="/sessions" element={<SessionsPage />} />
               <Route path="/session/:id" element={<SessionRoomPage />} />
-              <Route path="/interviews" element={<InterviewsPage />} />
               <Route path="/projects" element={<StudentProjectsPage />} />
+            </Route>
+
+            {/* Interview invitations are shared by both account roles. */}
+            <Route element={<ProtectedRoute allowedRoles={['STUDENT', 'RECRUITER']} />}>
+              <Route path="/interviews" element={<InterviewsPage />} />
             </Route>
 
             {/* Recruiter Protected Routes */}
