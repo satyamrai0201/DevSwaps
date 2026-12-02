@@ -1,0 +1,1 @@
+const express=require('express');const controller=require('../controllers/emailController');const router=express.Router();router.get('/unsubscribe/:token',controller.unsubscribe);router.post('/unsubscribe/:token',controller.unsubscribe);module.exports=router;

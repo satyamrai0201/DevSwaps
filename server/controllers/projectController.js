@@ -1,5 +1,6 @@
 const { getSupabase, throwIfError } = require('../services/supabase');
 const { recordActivity } = require('../services/activityService');
+const { enqueueEmail } = require('../services/emailService');
 
 const cleanText = (value, max = 3000) => String(value || '').trim().slice(0, max);
 const cleanSkills = value => [...new Set((Array.isArray(value) ? value : String(value || '').split(',')).map(skill => cleanText(skill, 40)).filter(Boolean))].slice(0, 16);
@@ -79,6 +80,7 @@ async function expressInterest(req, res) {
     if(existing?.status==='interested') return res.json({invite:existing,message:'You already expressed interest'});
     const invite = throwIfError(await db.from('project_invites').upsert({ project_id: project.id, recruiter_id: project.recruiter_id, student_id: req.user._id, status: 'interested', message: cleanText(req.body?.message, 1000), updated_at: new Date().toISOString() }, { onConflict: 'project_id,student_id' }).select('*').single());
     await notify(req,project.recruiter_id,'PROJECT_INTEREST','Student interested in your project',`${req.user.name} is interested in your project.`,{projectId:project.id,inviteId:invite.id});
+    const [owner,projectInfo]=await Promise.all([db.from('profiles').select('id,name,email').eq('id',project.recruiter_id).maybeSingle(),db.from('recruiter_projects').select('title').eq('id',project.id).maybeSingle()]);if(owner.data?.email)await enqueueEmail({userId:owner.data.id,recipientEmail:owner.data.email,relatedType:'project',relatedId:project.id,templateKey:'project_update',variables:{candidate_name:owner.data.name,status:`${req.user.name} expressed interest`,role:projectInfo.data?.title||'your project'},idempotencyKey:`project:${project.id}:interest:${req.user._id}:${invite.id}`,respectUnsubscribe:true}).catch(e=>console.warn('[Project email]',e.message));
     return res.status(201).json({ invite });
   } catch (error) { return sendError(res, error, 'Could not express interest'); }
 }
@@ -102,6 +104,7 @@ async function respondToInvite(req, res) {
     const row = throwIfError(await getSupabase().from('project_invites').update({ status, updated_at: new Date().toISOString() }).eq('id', req.params.id).eq('student_id', req.user._id).select('*').maybeSingle());
     if (!row) return res.status(404).json({ message: 'Invitation not found' });
     await notify(req,row.recruiter_id,'PROJECT_INVITE_RESPONSE',status==='interested'?'Student accepted your invitation':'Student declined your invitation',`${req.user.name} ${status==='interested'?'is interested in':'declined'} your project invitation.`,{projectId:row.project_id,inviteId:row.id});
+    const owner=throwIfError(await getSupabase().from('profiles').select('id,name,email').eq('id',row.recruiter_id).maybeSingle());if(owner?.email)await enqueueEmail({userId:owner.id,recipientEmail:owner.email,relatedType:'project',relatedId:row.project_id,templateKey:'project_update',variables:{candidate_name:owner.name,status:`${req.user.name} ${status} your invitation`,role:'your project'},idempotencyKey:`project:${row.id}:${status}`,respectUnsubscribe:true}).catch(e=>console.warn('[Project email]',e.message));
     return res.json({ invite: row });
   } catch (error) { return sendError(res, error, 'Could not respond to invitation'); }
 }
@@ -189,14 +192,12 @@ async function inviteCandidate(req, res) {
     if (!project || project.status !== 'open') return res.status(404).json({ message: 'Open project not found' });
     const student = throwIfError(await db.from('profiles').select('id,role,bio').eq('id', req.body?.studentId).maybeSingle());
     if (!student || student.role !== 'STUDENT') return res.status(404).json({ message: 'Student not found' });
-    if (isSample(student)) {
-      if (process.env.NODE_ENV !== 'production') return res.status(202).json({ message: 'Demo invite preview sent. Real student invitations require a student account.', demoMode: true });
-      return res.status(404).json({ message: 'Student not found' });
-    }
+    if (isSample(student)) return res.status(409).json({ message: 'Sample profiles cannot receive live project invitations. Invite an active student instead.' });
     const existing=throwIfError(await db.from('project_invites').select('id,status').eq('project_id',project.id).eq('student_id',student.id).maybeSingle());
     if(existing&&['pending','interested'].includes(existing.status)) return res.status(409).json({message:'This student already has an active invitation or response'});
     const invite = throwIfError(await db.from('project_invites').upsert({ project_id: project.id, recruiter_id: req.user._id, student_id: student.id, message: cleanText(req.body?.message,1000), status: 'pending', updated_at: new Date().toISOString() }, { onConflict: 'project_id,student_id' }).select('*').single());
     await notify(req,student.id,'PROJECT_INVITE','You’ve been invited to a project',`${req.user.name} invited you to discuss a project.`,{projectId:project.id,inviteId:invite.id});
+    const recipient=throwIfError(await db.from('profiles').select('id,name,email').eq('id',student.id).maybeSingle());const projectInfo=throwIfError(await db.from('recruiter_projects').select('title').eq('id',project.id).maybeSingle());if(recipient?.email)await enqueueEmail({userId:recipient.id,recruiterId:req.user._id,recipientEmail:recipient.email,relatedType:'project',relatedId:project.id,templateKey:'project_update',variables:{candidate_name:recipient.name,status:'You have a new project invitation',role:projectInfo.title||'a project'},idempotencyKey:`project:${invite.id}:invited`,respectUnsubscribe:true}).catch(e=>console.warn('[Project email]',e.message));
     return res.status(201).json({ invite });
   } catch (error) { return sendError(res, error, 'Could not invite this student'); }
 }

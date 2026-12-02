@@ -1,0 +1,1 @@
+const express=require('express');const auth=require('../middleware/auth');const role=require('../middleware/roleCheck');const controller=require('../controllers/pipelineController');const router=express.Router();router.use(auth,role('STUDENT'));router.get('/',controller.opportunities);router.post('/:id/apply',controller.apply);module.exports=router;

@@ -25,7 +25,10 @@ const statsRoutes = require('./routes/statsRoutes');
 const activityRoutes = require('./routes/activityRoutes');
 const projectRoutes = require('./routes/projectRoutes');
 const meetingRoutes = require('./routes/meetingRoutes');
-const { socketRoom } = require('./controllers/meetingController');
+const integrationRoutes = require('./routes/integrationRoutes');
+const opportunityRoutes = require('./routes/opportunityRoutes');
+const emailRoutes = require('./routes/emailRoutes');
+const cronRoutes = require('./routes/cronRoutes');
 
 const app = express();
 const server = http.createServer(app);
@@ -62,7 +65,7 @@ app.use(helmet({
 app.use(cors({
   origin: allowedOrigins,
   credentials: true,
-  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS']
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']
 }));
 
 app.use(express.json({ limit: '1mb' }));
@@ -138,38 +141,6 @@ io.on('connection', (socket) => {
     }
   });
 
-  socket.on('join:meeting', async ({ meetingId, meetingType } = {}) => {
-    if (!meetingId || !['session', 'interview'].includes(meetingType)) return;
-    try {
-      const table = meetingType === 'session' ? 'session_requests' : 'recruiter_interviews';
-      const record = throwIfError(await getSupabase().from(table).select('*').eq('id', meetingId).maybeSingle());
-      if (!record || record.status !== 'accepted') return;
-      const members = meetingType === 'session' ? [record.from_user, record.to_user] : [record.recruiter_id, record.student_id];
-      if (!members.includes(socket.data.user.id)) return;
-      socket.join(socketRoom(meetingType, meetingId));
-    } catch {
-      socket.emit('meeting:error', { message: 'Could not connect to meeting updates' });
-    }
-  });
-
-  socket.on('leave:meeting', ({ meetingId, meetingType } = {}) => {
-    if (!meetingId || !['session', 'interview'].includes(meetingType)) return;
-    const room = socketRoom(meetingType, meetingId);
-    if (socket.rooms.has(room)) socket.leave(room);
-  });
-
-  socket.on('meeting:collab', payload => {
-    if (!payload || typeof payload !== 'object' || !['session', 'interview'].includes(payload.meetingType) || typeof payload.meetingId !== 'string') return;
-    const room = socketRoom(payload.meetingType, payload.meetingId);
-    if (!socket.rooms.has(room)) return;
-    let size = 0;
-    try { size = Buffer.byteLength(JSON.stringify(payload)); } catch { return; }
-    if (size > 64000) return;
-    const kind = payload.kind;
-    if (kind === 'shared-notes' && typeof payload.value === 'string' && payload.value.length <= 20000) socket.to(room).emit('meeting:collab', { kind, value: payload.value });
-    if (kind === 'code' && payload.value && typeof payload.value.code === 'string' && payload.value.code.length <= 50000 && typeof payload.value.language === 'string') socket.to(room).emit('meeting:collab', { kind, value: payload.value });
-  });
-
   socket.on('disconnect', () => {
     // Clean up
   });
@@ -189,6 +160,10 @@ app.use('/api/stats', statsRoutes);
 app.use('/api/activity', activityRoutes);
 app.use('/api/projects', projectRoutes);
 app.use('/api/meetings', meetingRoutes);
+app.use('/api/integrations', integrationRoutes);
+app.use('/api/opportunities', opportunityRoutes);
+app.use('/api/email', emailRoutes);
+app.use('/api/cron', cronRoutes);
 
 // Health check endpoint
 app.get('/', (req, res) => {

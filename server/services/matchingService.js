@@ -52,7 +52,7 @@ async function findPeerMatches(currentUserId, filters = {}) {
 
   const activeSessions = throwIfError(await db.from('session_requests')
     .select('from_user,to_user')
-    .in('status', ['pending', 'accepted'])
+    .in('status', ['requested', 'scheduled', 'rescheduled', 'in_progress'])
     .or(`from_user.eq.${currentUserId},to_user.eq.${currentUserId}`));
   const excluded = new Set([currentUserId]);
   activeSessions.forEach(session => { excluded.add(session.from_user); excluded.add(session.to_user); });

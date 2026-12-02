@@ -1,6 +1,7 @@
 const { randomBytes } = require('crypto');
 const { getSupabase, mapProfile, throwIfError } = require('../services/supabase');
 const { updateStudentReputation } = require('../services/matchingService');
+const { persistCalendarMeeting, logMeetingAction } = require('../services/meetingWorkflowService');
 
 const roomId = () => `devswap-${randomBytes(10).toString('hex')}`;
 const WEEKDAYS = new Set(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']);
@@ -30,6 +31,9 @@ const mapSession = (row, profiles = {}) => ({
   toUser: profiles[row.to_user] || row.to_user,
   topicsOffered: row.topics_offered, topicsRequested: row.topics_requested,
   proposedTime: row.proposed_time, roomId: row.room_id,
+  meetUrl: row.meet_url || '', calendarEventId: row.calendar_event_id || '',
+  organizerId: row.organizer_id || null, pendingTime: row.pending_time || null,
+  rescheduledBy: row.rescheduled_by || null,
   sharedNotes: row.shared_notes, codeSnippet: row.meeting_code || row.code_snippet,
   completedAt: row.completed_at, createdAt: row.created_at
 });
@@ -60,9 +64,8 @@ async function requestSession(req, res) {
     if (!target || target.role !== 'STUDENT') return res.status(404).json({ message: 'Student not found' });
     const targetProfile = throwIfError(await db.from('profiles').select('bio').eq('id', toUserId).single());
     const isSample = String(targetProfile.bio || '').startsWith('[DEVSWAP_SAMPLE]');
-    const demoMode = Boolean(isSample && req.body.demoMode === true && process.env.NODE_ENV !== 'production');
-    if (isSample && !demoMode) return res.status(409).json({ message: 'Sample profiles are for preview only. Invite a real student to schedule a live session.' });
-    const existing = throwIfError(await db.from('session_requests').select('id').in('status', ['pending', 'accepted'])
+    if (isSample) return res.status(409).json({ message: 'Sample profiles are for preview only. Invite a real student to schedule a live session.' });
+    const existing = throwIfError(await db.from('session_requests').select('id').in('status', ['requested', 'scheduled', 'rescheduled', 'in_progress'])
       .or(`and(from_user.eq.${req.user._id},to_user.eq.${toUserId}),and(from_user.eq.${toUserId},to_user.eq.${req.user._id})`).limit(1));
     if (existing.length) return res.status(409).json({ message: 'You already have an active request with this student' });
 
@@ -72,12 +75,13 @@ async function requestSession(req, res) {
       topics_offered: offered.map(value => value.slice(0, 80)),
       topics_requested: topics,
       proposed_time: schedule,
-      status: demoMode ? 'accepted' : 'pending',
+      status: 'requested',
+      organizer_id: req.user._id,
       message: String(message || `Hi ${target.name}, would you like to pair on ${topics.join(', ') || 'a coding topic'}?`).slice(0, 1000),
       room_id: roomId()
     }).select('*').single());
-    if (!demoMode) await addNotification(db, toUserId, 'SESSION_REQUEST', 'New peer session request', `${req.user.name} invited you to a teaching session.`, { sessionId: session.id, fromUserId: req.user._id }, req.app.get('io'));
-    return res.status(201).json({ message: demoMode ? 'Demo room is ready' : 'Session request sent', demoMode, session: mapSession(session) });
+    await addNotification(db, toUserId, 'SESSION_REQUEST', 'New peer session request', `${req.user.name} invited you to a teaching session.`, { sessionId: session.id, fromUserId: req.user._id }, req.app.get('io'));
+    return res.status(201).json({ message: 'Session request sent', session: mapSession(session) });
   } catch (error) {
     console.error('[RequestSession Error]', error.message);
     return res.status(500).json({ message: 'Failed to create session request' });
@@ -90,19 +94,42 @@ async function respondSession(req, res) {
     const { action, proposedTime } = req.body;
     const session = throwIfError(await db.from('session_requests').select('*').eq('id', req.params.id).maybeSingle());
     if (!session) return res.status(404).json({ message: 'Session not found' });
-    if (session.to_user !== req.user._id) return res.status(403).json({ message: 'Only the invited student can respond' });
-    if (session.status !== 'pending') return res.status(409).json({ message: 'This request is no longer pending' });
+    const participant = [session.from_user, session.to_user].includes(req.user._id);
+    if (!participant) return res.status(403).json({ message: 'You are not part of this session' });
     if (!['accept', 'decline', 'reschedule'].includes(action)) return res.status(400).json({ message: 'Choose accept, decline, or reschedule' });
-    const schedule = action === 'reschedule' ? validateScheduledTime(proposedTime) : (proposedTime ? validateScheduledTime(proposedTime) : null);
-    if ((action === 'reschedule' || proposedTime) && !schedule) return res.status(400).json({ message: 'Choose a valid date, time, and time zone' });
-    const updates = action === 'accept' ? { status: 'accepted', ...(schedule ? { proposed_time: schedule } : {}) }
-      : action === 'decline' ? { status: 'declined' } : { proposed_time: schedule };
-    const updated = throwIfError(await db.from('session_requests').update(updates).eq('id', session.id).select('*').single());
-    if (action !== 'reschedule') {
-      const title = action === 'accept' ? 'Session request accepted' : 'Session request declined';
-      const message = action === 'accept' ? `${req.user.name} accepted your session request.` : `${req.user.name} is unavailable for this request.`;
-      await addNotification(db, session.from_user, action === 'accept' ? 'SESSION_ACCEPTED' : 'SESSION_DECLINED', title, message, { sessionId: session.id, roomId: session.room_id }, req.app.get('io'));
+    const io = req.app.get('io');
+    const isCounterAccept = session.status === 'rescheduled' && session.rescheduled_by !== req.user._id;
+    if (action === 'reschedule') {
+      if (!['requested','scheduled','rescheduled'].includes(session.status)) return res.status(409).json({ message: 'This session can no longer be rescheduled' });
+      const isRequestRecipient = session.status === 'requested' && session.to_user === req.user._id;
+      if (session.status === 'requested' && !isRequestRecipient) return res.status(403).json({ message: 'Only the invited student can counter-propose a time' });
+      const schedule = validateScheduledTime(proposedTime);
+      if (!schedule) return res.status(400).json({ message: 'Choose a valid future date, time, and time zone' });
+      const updated = throwIfError(await db.from('session_requests').update({ status: 'rescheduled', pending_time: schedule, rescheduled_by: req.user._id, updated_at: new Date().toISOString() }).eq('id', session.id).select('*').single());
+      await logMeetingAction('session', session.id, req.user._id, 'time_proposed', { time: schedule });
+      const otherId = req.user._id === session.from_user ? session.to_user : session.from_user;
+      await addNotification(db, otherId, 'SESSION_RESCHEDULED', 'New session time proposed', `${req.user.name} proposed a different session time.`, { sessionId: session.id }, io);
+      return res.json({ message: 'New time proposed. The other person needs to confirm it.', session: mapSession(updated) });
     }
+    if (action === 'accept') {
+      const isInitialAccept = session.status === 'requested' && session.to_user === req.user._id;
+      if (!isInitialAccept && !isCounterAccept) return res.status(409).json({ message: 'There is no request or proposed time waiting for your response' });
+      const schedule = validateScheduledTime(isCounterAccept ? session.pending_time : (proposedTime || session.proposed_time));
+      if (!schedule) return res.status(400).json({ message: 'Choose a valid future date, time, and time zone' });
+      let updated;
+      try { updated = await persistCalendarMeeting({ type: 'session', record: session, schedule, organizerId: session.from_user, actorId: req.user._id, isReschedule: Boolean(isCounterAccept && session.calendar_event_id), io }); }
+      catch (error) { return res.status(error.code === 'GOOGLE_RECONNECT_REQUIRED' ? 409 : 503).json({ code: error.code || 'CALENDAR_ERROR', message: error.message }); }
+      const otherId = req.user._id === session.from_user ? session.to_user : session.from_user;
+      await addNotification(db, otherId, 'SESSION_SCHEDULED', 'Session confirmed', `${req.user.name} confirmed the session time.`, { sessionId: session.id, meetUrl: updated.meet_url }, io);
+      return res.json({ message: 'Session confirmed and added to Google Calendar.', session: mapSession(updated) });
+    }
+    if (session.status === 'rescheduled' && !isCounterAccept) return res.status(409).json({ message: 'Only the other participant can decline this proposed time' });
+    if (session.status !== 'requested' && session.status !== 'rescheduled') return res.status(409).json({ message: 'This session can no longer be declined' });
+    const nextStatus = session.status === 'rescheduled' ? (session.calendar_event_id ? 'scheduled' : 'requested') : 'declined';
+    const updated = throwIfError(await db.from('session_requests').update({ status: nextStatus, pending_time: null, rescheduled_by: null, updated_at: new Date().toISOString() }).eq('id', session.id).select('*').single());
+    const otherId = req.user._id === session.from_user ? session.to_user : session.from_user;
+    const title = nextStatus === 'declined' ? 'Session request declined' : 'New time declined';
+    await addNotification(db, otherId, 'SESSION_DECLINED', title, `${req.user.name} declined the session request or proposed time.`, { sessionId: session.id }, io);
     const [from, to] = await Promise.all([db.from('profiles').select('*').eq('id', session.from_user).single(), db.from('profiles').select('*').eq('id', session.to_user).single()]);
     return res.json({ message: `Session ${action}ed`, session: mapSession(updated, { [session.from_user]: mapProfile(throwIfError(from)), [session.to_user]: mapProfile(throwIfError(to)) }) });
   } catch (error) {
@@ -122,10 +149,10 @@ async function getMySessions(req, res) {
     const sessions = rows.map(row => mapSession(row, profileMap));
     const participantId = value => typeof value === 'string' ? value : value?._id;
     return res.json({
-      incoming: sessions.filter(s => participantId(s.to_user) === req.user._id && s.status === 'pending'),
-      outgoing: sessions.filter(s => participantId(s.from_user) === req.user._id && s.status === 'pending'),
-      upcoming: sessions.filter(s => s.status === 'accepted'),
-      past: sessions.filter(s => ['completed', 'declined', 'cancelled'].includes(s.status))
+      incoming: sessions.filter(s => participantId(s.to_user) === req.user._id && (s.status === 'requested' || (s.status === 'rescheduled' && s.rescheduledBy !== req.user._id))),
+      outgoing: sessions.filter(s => participantId(s.from_user) === req.user._id && (s.status === 'requested' || (s.status === 'rescheduled' && s.rescheduledBy !== req.user._id))),
+      upcoming: sessions.filter(s => ['scheduled','in_progress','rescheduled'].includes(s.status)),
+      past: sessions.filter(s => ['completed','declined','cancelled','no_show'].includes(s.status))
     });
   } catch (error) {
     console.error('[GetMySessions Error]', error.message);
@@ -139,7 +166,7 @@ async function getSessionById(req, res) {
     const session = throwIfError(await db.from('session_requests').select('*').eq('id', req.params.id).maybeSingle());
     if (!session) return res.status(404).json({ message: 'Session not found' });
     if (![session.from_user, session.to_user].includes(req.user._id)) return res.status(403).json({ message: 'You are not a participant in this session' });
-    if (!['accepted', 'completed'].includes(session.status)) return res.status(409).json({ message: 'The session room opens after the request is accepted' });
+    if (!['scheduled', 'in_progress', 'completed', 'no_show'].includes(session.status)) return res.status(409).json({ message: 'Meeting details appear after the time is confirmed' });
     const profiles = throwIfError(await db.from('profiles').select('id,name,email,avatar,college,grad_year,badges,reputation,handles').in('id', [session.from_user, session.to_user]));
     return res.json(mapSession(session, Object.fromEntries(profiles.map(profile => [profile.id, mapProfile(profile)]))));
   } catch (error) {
@@ -154,7 +181,7 @@ async function completeSession(req, res) {
     const session = throwIfError(await db.from('session_requests').select('*').eq('id', req.params.id).maybeSingle());
     if (!session) return res.status(404).json({ message: 'Session not found' });
     if (![session.from_user, session.to_user].includes(req.user._id)) return res.status(403).json({ message: 'You are not a participant in this session' });
-    if (session.status !== 'accepted') return res.status(409).json({ message: 'Only accepted sessions can be completed' });
+    if (!['scheduled','in_progress'].includes(session.status)) return res.status(409).json({ message: 'Only scheduled meetings can be completed' });
     const completed = throwIfError(await db.from('session_requests').update({ status: 'completed', completed_at: new Date().toISOString() }).eq('id', session.id).select('*').single());
     const [fromReputation, toReputation] = await Promise.all([session.from_user, session.to_user].map(updateStudentReputation));
     req.app.get('io')?.to(`room_${session.room_id}`).emit('session:ended', { sessionId: session.id });

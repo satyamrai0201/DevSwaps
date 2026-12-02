@@ -16,7 +16,7 @@ function scheduledWindow(proposedTime) {
       }
     } catch { start = fallbackStart; }
   }
-  return { startAt: start, expiresAt: Math.max(start, Date.now()) + 60 * 60 * 1000 };
+  return { startAt: start, expiresAt: start + 60 * 60 * 1000 };
 }
 
 module.exports = { scheduledWindow };
