@@ -1,7 +1,7 @@
 const { randomBytes } = require('crypto');
 const { getSupabase, mapProfile, throwIfError } = require('../services/supabase');
 const { updateStudentReputation } = require('../services/matchingService');
-const { persistCalendarMeeting, logMeetingAction } = require('../services/meetingWorkflowService');
+const { persistCalendarMeeting, persistFallbackMeeting, logMeetingAction } = require('../services/meetingWorkflowService');
 
 const roomId = () => `devswap-${randomBytes(10).toString('hex')}`;
 const WEEKDAYS = new Set(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']);
@@ -118,10 +118,14 @@ async function respondSession(req, res) {
       if (!schedule) return res.status(400).json({ message: 'Choose a valid future date, time, and time zone' });
       let updated;
       try { updated = await persistCalendarMeeting({ type: 'session', record: session, schedule, organizerId: session.from_user, actorId: req.user._id, isReschedule: Boolean(isCounterAccept && session.calendar_event_id), io }); }
-      catch (error) { return res.status(error.code === 'GOOGLE_RECONNECT_REQUIRED' ? 409 : 503).json({ code: error.code || 'CALENDAR_ERROR', message: error.message }); }
+      catch (error) {
+        if (error.code === 'GOOGLE_RECONNECT_REQUIRED' && !session.calendar_event_id) {
+          updated = await persistFallbackMeeting({ type: 'session', record: session, schedule, organizerId: session.from_user, actorId: req.user._id, io });
+        } else return res.status(error.code === 'GOOGLE_RECONNECT_REQUIRED' ? 409 : 503).json({ code: error.code || 'CALENDAR_ERROR', message: error.message });
+      }
       const otherId = req.user._id === session.from_user ? session.to_user : session.from_user;
       await addNotification(db, otherId, 'SESSION_SCHEDULED', 'Session confirmed', `${req.user.name} confirmed the session time.`, { sessionId: session.id, meetUrl: updated.meet_url }, io);
-      return res.json({ message: 'Session confirmed and added to Google Calendar.', session: mapSession(updated) });
+      return res.json({ message: updated.meet_url?.includes('meet.jit.si') ? 'Session confirmed with a meeting link.' : 'Session confirmed and added to Google Calendar.', session: mapSession(updated) });
     }
     if (session.status === 'rescheduled' && !isCounterAccept) return res.status(409).json({ message: 'Only the other participant can decline this proposed time' });
     if (session.status !== 'requested' && session.status !== 'rescheduled') return res.status(409).json({ message: 'This session can no longer be declined' });

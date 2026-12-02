@@ -1,3 +1,4 @@
+const { randomBytes } = require('crypto');
 const { getSupabase, mapProfile, throwIfError } = require('./supabase');
 const { createMeetEvent, updateMeetEvent, deleteMeetEvent } = require('./googleCalendarService');
 const { enqueueEmail } = require('./emailService');
@@ -57,4 +58,30 @@ async function persistCalendarMeeting({ type, record, schedule, organizerId, act
   return updated;
 }
 
-module.exports = { tableFor, getParticipants, logMeetingAction, persistCalendarMeeting };
+// A Meet URL is not an OAuth-free API: Google requires Calendar authorization.
+// Use an unguessable Jitsi room when the organizer hasn't granted that scope.
+async function persistFallbackMeeting({ type, record, schedule, organizerId, actorId, io }) {
+  const db = getSupabase();
+  const { ids, profiles } = await getParticipants(type, record);
+  const meetUrl = `https://meet.jit.si/devswap-${randomBytes(16).toString('hex')}`;
+  const updated = throwIfError(await db.from(tableFor(type)).update({
+    status: 'scheduled', proposed_time: schedule, pending_time: null, rescheduled_by: null,
+    organizer_id: organizerId, meet_url: meetUrl, calendar_event_id: null,
+    reminder_24_sent_at: null, reminder_1_sent_at: null, updated_at: new Date().toISOString()
+  }).eq('id', record.id).select('*').single());
+  await logMeetingAction(type, record.id, actorId, 'scheduled', { time: schedule, meetUrl, provider: 'jitsi' });
+  const title = type === 'session' ? `DevSwap peer session: ${(record.topics_requested || []).join(', ') || 'Learning session'}` : `DevSwap interview: ${record.message || 'Interview'}`;
+  for (const id of ids) {
+    const person = profiles[id];
+    if (!person?.email || String(person.email).endsWith('@example.invalid')) continue;
+    await enqueueEmail({ userId: id, recipientEmail: person.email, relatedType: type, relatedId: record.id,
+      templateKey: type === 'session' ? 'session_booked' : 'interview_invite',
+      variables: { candidate_name: person.name, company: profiles[organizerId]?.company || profiles[organizerId]?.name || 'DevSwap', role: title, time: `${schedule.date} · ${schedule.time} (${schedule.timezone})`, meet_link: meetUrl },
+      idempotencyKey: `${type}:${record.id}:jitsi:${id}`
+    }).catch(error => console.error('[Queue fallback meeting email]', error.message));
+  }
+  io?.to(type === 'session' ? `room_${record.room_id}` : `meeting_interview_${record.id}`).emit('meeting:updated', { id: record.id, status: 'scheduled', meetUrl, proposedTime: schedule });
+  return updated;
+}
+
+module.exports = { tableFor, getParticipants, logMeetingAction, persistCalendarMeeting, persistFallbackMeeting };
