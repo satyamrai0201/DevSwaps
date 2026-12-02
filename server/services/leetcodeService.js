@@ -22,6 +22,10 @@ query getUserProfile($username: String!) {
     rating
     globalRanking
   }
+  recentAcSubmissionList(username: $username, limit: 30) {
+    title
+    timestamp
+  }
   matchedUserQuestionProgress: matchedUser(username: $username) {
     tagProblemCounts {
       advanced {
@@ -105,6 +109,8 @@ async function fetchLeetCodeStats(username) {
 
     const contestRating = Math.round(data.userContestRanking?.rating || 0);
     const globalRank = data.matchedUser.profile?.ranking || 0;
+    const recentSubmissionDates = (data.recentAcSubmissionList || [])
+      .map(item => new Date(Number(item.timestamp) * 1000).toISOString());
 
     // Process tag solved counts
     const topicBreakdown = {};
@@ -131,6 +137,7 @@ async function fetchLeetCodeStats(username) {
       hardSolved,
       contestRating,
       globalRank,
+      recentSubmissionDates,
       topicBreakdown,
       isSelfReported: false
     };

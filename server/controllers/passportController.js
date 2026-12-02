@@ -1,22 +1,34 @@
-const { getSupabase, throwIfError } = require('../services/supabase');
+const { getSupabase, throwIfError, isMissingColumn } = require('../services/supabase');
 const { CANONICAL_TOPICS } = require('../services/skillScoreService');
 const { fetchGitHubStats } = require('../services/githubService');
-const { fetchCodeforcesStats } = require('../services/codeforcesService');
 const { fetchLeetCodeStats } = require('../services/leetcodeService');
 const { calculateOverallScore } = require('../services/skillScoreService');
+const { suggestLearningSkills } = require('../services/projectSkillService');
+const { recomputePortfolioEvidence } = require('../services/passportScoringService');
 
 const RATE_LIMIT_WINDOW_MS = 60 * 60 * 1000;
 const emptyPlatformStats = () => ({
   github: { connected: false, username: '' },
-  leetcode: { connected: false, username: '' },
-  codeforces: { connected: false, handle: '' }
+  leetcode: { connected: false, username: '' }
 });
 const mapPassport = row => row && ({
   ...row, _id: row.user_id, userId: row.user_id,
-  subScores: row.sub_scores, platformStats: row.platform_stats,
+  subScores: row.sub_scores, platformStats: row.platform_stats, scoreBreakdown: row.score_breakdown,
+  confidence: row.score_breakdown?.confidence || 'Low', verifiedCoverage: row.score_breakdown?.verifiedCoverage || 0,
+  skillSuggestions: row.skill_suggestions || { canTeach: [], wantToLearn: [], all: [] },
   strongTopics: row.strong_topics, weakTopics: row.weak_topics,
   topicCounts: row.topic_counts, lastSyncedAt: row.last_synced_at
 });
+async function savePassport(db, fields) {
+  let result = await db.from('passports').upsert(fields, { onConflict: 'user_id' }).select('*').single();
+  if (result.error && (isMissingColumn(result.error) && /score_breakdown|skill_suggestions/.test(result.error.message || ''))) {
+    const compatible = { ...fields };
+    delete compatible.score_breakdown;
+    delete compatible.skill_suggestions;
+    result = await db.from('passports').upsert(compatible, { onConflict: 'user_id' }).select('*').single();
+  }
+  return throwIfError(result);
+}
 
 async function syncPassport(req, res) {
   try {
@@ -25,11 +37,11 @@ async function syncPassport(req, res) {
     const stored = throwIfError(await db.from('passports').select('last_synced_at,platform_stats,topic_counts').eq('user_id', userId).maybeSingle());
     const lastSync = stored?.last_synced_at ? Date.parse(stored.last_synced_at) : 0;
     const handles = req.user.handles || {};
-    const hasHandles = ['github', 'codeforces', 'leetcode'].some(platform => Boolean(handles[platform]?.trim()));
+    const hasHandles = ['github', 'leetcode'].some(platform => Boolean(handles[platform]?.trim()));
     const previous = stored?.platform_stats || {};
-    const hasChangedHandle = ['github', 'codeforces', 'leetcode'].some(platform => {
+    const hasChangedHandle = ['github', 'leetcode'].some(platform => {
       const saved = previous[platform];
-      const savedHandle = platform === 'codeforces' ? saved?.handle : saved?.username;
+      const savedHandle = saved?.username;
       return Boolean(handles[platform]?.trim()) && (saved?.isSelfReported || savedHandle !== handles[platform].trim());
     });
     if (hasHandles && !hasChangedHandle && lastSync && Date.now() - lastSync < RATE_LIMIT_WINDOW_MS) {
@@ -37,8 +49,8 @@ async function syncPassport(req, res) {
       return res.status(429).json({ message: `Please wait ${minutes} minute(s) before refreshing again.` });
     }
 
-    const [github, codeforces, leetcode] = await Promise.all([
-      fetchGitHubStats(handles.github), fetchCodeforcesStats(handles.codeforces), fetchLeetCodeStats(handles.leetcode)
+    const [github, leetcode] = await Promise.all([
+      fetchGitHubStats(handles.github), fetchLeetCodeStats(handles.leetcode)
     ]);
     const keepKnownDataOnTransientFailure = (live, old, handle) => {
       if (live.connected) return live;
@@ -51,24 +63,30 @@ async function syncPassport(req, res) {
     };
     const platformStats = {
       github: keepKnownDataOnTransientFailure(github, previous.github, handles.github),
-      codeforces: keepKnownDataOnTransientFailure(codeforces, previous.codeforces, handles.codeforces),
       leetcode: keepKnownDataOnTransientFailure(leetcode, previous.leetcode, handles.leetcode)
     };
     const topics = {};
-    for (const stats of [leetcode, codeforces]) {
+    for (const stats of [leetcode]) {
       for (const [topic, count] of Object.entries(stats?.topicBreakdown || {})) {
         topics[topic] = (topics[topic] || 0) + Number(count || 0);
       }
     }
     const hasTopicEvidence = Object.keys(topics).length > 0;
     if (!hasTopicEvidence && Object.values(platformStats).some(platform => platform.connected)) Object.assign(topics, stored?.topic_counts || {});
-    const calculated = calculateOverallScore(platformStats, topics);
-    const row = throwIfError(await db.from('passports').upsert({
+    const projects = throwIfError(await db.from('student_projects').select('*').eq('user_id', userId).neq('visibility', 'private'));
+    const calculated = calculateOverallScore(platformStats, topics, [
+      ...(platformStats.github?.projects || []), ...projects
+    ]);
+    const skillSuggestions = suggestLearningSkills([...(platformStats.github?.projects || []), ...projects], req.user.targetRoles || []);
+    let row = await savePassport(db, {
       user_id: userId, score: calculated.score, sub_scores: calculated.subScores,
+      score_breakdown: calculated.scoreBreakdown,
+      skill_suggestions: { ...skillSuggestions, confirmed: req.user.confirmedSkills || [] },
       platform_stats: platformStats, strong_topics: calculated.strongTopics,
       weak_topics: calculated.weakTopics, topic_counts: calculated.topicCounts,
       last_synced_at: new Date().toISOString()
-    }, { onConflict: 'user_id' }).select('*').single());
+    });
+    try { row = await recomputePortfolioEvidence(userId); } catch (error) { if (!isMissingColumn(error)) throw error; }
     const today = new Date().toISOString().slice(0, 10);
     throwIfError(await db.from('snapshots').upsert({
       user_id: userId, date: today, score: calculated.score, topic_counts: calculated.topicCounts
@@ -103,7 +121,7 @@ async function getPublicPassport(req, res) {
     if (/^[0-9a-f-]{36}$/i.test(identifier)) {
       profile = throwIfError(await db.from('profiles').select('*').eq('id', identifier).maybeSingle());
     } else {
-      for (const platform of ['github', 'leetcode', 'codeforces']) {
+      for (const platform of ['github', 'leetcode']) {
         profile = throwIfError(await db.from('profiles').select('*').eq('role', 'STUDENT')
           .eq(`handles->>${platform}`, identifier).maybeSingle());
         if (profile) break;
@@ -148,7 +166,7 @@ async function getHistory(req, res) {
 async function selfReportStats(req, res) {
   try {
     const { platform, stats = {} } = req.body;
-    if (!['leetcode', 'codeforces', 'github'].includes(platform)) return res.status(400).json({ message: 'Choose a supported platform' });
+    if (!['leetcode', 'github'].includes(platform)) return res.status(400).json({ message: 'Choose GitHub or LeetCode' });
     const db = getSupabase();
     const existing = throwIfError(await db.from('passports').select('*').eq('user_id', req.user._id).maybeSingle());
     const platformStats = { ...emptyPlatformStats(), ...(existing?.platform_stats || {}) };
@@ -156,8 +174,6 @@ async function selfReportStats(req, res) {
     if (platform === 'leetcode') {
       const easySolved = number(stats.easySolved), mediumSolved = number(stats.mediumSolved), hardSolved = number(stats.hardSolved);
       platformStats.leetcode = { connected: true, username: req.user.handles?.leetcode || 'self-reported', easySolved, mediumSolved, hardSolved, totalSolved: easySolved + mediumSolved + hardSolved, contestRating: number(stats.contestRating), isSelfReported: true };
-    } else if (platform === 'codeforces') {
-      platformStats.codeforces = { connected: true, handle: req.user.handles?.codeforces || 'self-reported', rating: number(stats.rating), maxRating: number(stats.rating), rank: String(stats.rank || 'unrated'), solvedCount: number(stats.solvedCount), isSelfReported: true };
     } else {
       platformStats.github = { connected: true, username: req.user.handles?.github || 'self-reported', publicRepos: number(stats.publicRepos), starsReceived: number(stats.starsReceived), isSelfReported: true };
     }
@@ -166,12 +182,14 @@ async function selfReportStats(req, res) {
       topic,
       number(stats.topicCounts?.[topic] ?? currentTopics[topic] ?? 0)
     ]));
-    const score = calculateOverallScore(platformStats, topicCounts);
-    const row = throwIfError(await db.from('passports').upsert({
-      user_id: req.user._id, score: score.score, sub_scores: score.subScores,
+    const projects = throwIfError(await db.from('student_projects').select('*').eq('user_id', req.user._id).neq('visibility', 'private'));
+    const score = calculateOverallScore(platformStats, topicCounts, projects);
+    const row = await savePassport(db, {
+      user_id: req.user._id, score: score.score, sub_scores: score.subScores, score_breakdown: score.scoreBreakdown,
+      skill_suggestions: { ...suggestLearningSkills(projects, req.user.targetRoles || []), confirmed: req.user.confirmedSkills || [] },
       platform_stats: platformStats, strong_topics: score.strongTopics,
       weak_topics: score.weakTopics, topic_counts: score.topicCounts
-    }, { onConflict: 'user_id' }).select('*').single());
+    });
     return res.json({ message: 'Self-reported stats saved', passport: mapPassport(row) });
   } catch (error) {
     console.error('[SelfReport Error]', error.message);

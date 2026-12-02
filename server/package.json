@@ -8,6 +8,8 @@
     "dev": "nodemon --watch server.js --watch config --watch controllers --watch middleware --watch models --watch routes --watch seed --watch services server.js",
     "seed": "node seed/importMongoToSupabase.js",
     "seed:indian-preview": "node seed/seedIndianPreviewProfiles.js",
+    "test": "node --test services/*.test.js",
+    "recompute:scores": "node seed/recomputePassportScores.js",
     "migrate:legacy": "node seed/importMongoToSupabase.js"
   },
   "dependencies": {

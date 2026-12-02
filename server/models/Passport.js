@@ -16,7 +16,7 @@ const PassportSchema = new mongoose.Schema({
   subScores: {
     github: { type: Number, default: 0 },
     leetcode: { type: Number, default: 0 },
-    codeforces: { type: Number, default: 0 }
+    projects: { type: Number, default: 0 }
   },
   platformStats: {
     github: {
@@ -38,15 +38,6 @@ const PassportSchema = new mongoose.Schema({
       hardSolved: { type: Number, default: 0 },
       contestRating: { type: Number, default: 0 },
       globalRank: { type: Number, default: 0 },
-      isSelfReported: { type: Boolean, default: false }
-    },
-    codeforces: {
-      connected: { type: Boolean, default: false },
-      handle: { type: String, default: '' },
-      rating: { type: Number, default: 0 },
-      maxRating: { type: Number, default: 0 },
-      rank: { type: String, default: 'unrated' },
-      solvedCount: { type: Number, default: 0 },
       isSelfReported: { type: Boolean, default: false }
     }
   },

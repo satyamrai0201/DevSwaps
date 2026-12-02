@@ -1,6 +1,10 @@
-const { getSupabase, throwIfError } = require('../services/supabase');
+const { getSupabase, throwIfError, isMissingColumn } = require('../services/supabase');
 const { recordActivity } = require('../services/activityService');
 const { enqueueEmail } = require('../services/emailService');
+const { calculateProjectScore } = require('../services/skillScoreService');
+const { extractProjectSkills } = require('../services/projectSkillService');
+const { recomputePortfolioEvidence } = require('../services/passportScoringService');
+const { fetchGitHubRepositoryEvidence } = require('../services/githubService');
 
 const cleanText = (value, max = 3000) => String(value || '').trim().slice(0, max);
 const cleanSkills = value => [...new Set((Array.isArray(value) ? value : String(value || '').split(',')).map(skill => cleanText(skill, 40)).filter(Boolean))].slice(0, 16);
@@ -15,10 +19,14 @@ async function notify(req,userId,type,title,message,data) {
   req.app.get('io')?.to(`user_${userId}`).emit('notification:new',row);
 }
 
-function studentProject(body) {
+async function studentProject(body) {
   const title = cleanText(body.title, 120);
   if (!title) throw Object.assign(new Error('Project title is required'), { statusCode: 400 });
-  return { title, summary: cleanText(body.summary, 240), description: cleanText(body.description, 3000), skills: cleanSkills(body.skills), role: cleanText(body.role, 100), repo_url: cleanUrl(body.repoUrl), live_url: cleanUrl(body.liveUrl), cover_url: cleanUrl(body.coverUrl), visibility: body.visibility === 'private' ? 'private' : 'public', updated_at: new Date().toISOString() };
+  const project = { title, summary: cleanText(body.summary, 240), description: cleanText(body.description, 3000), skills: cleanSkills(body.skills), role: cleanText(body.role, 100), repo_url: cleanUrl(body.repoUrl), live_url: cleanUrl(body.liveUrl), cover_url: cleanUrl(body.coverUrl), visibility: body.visibility === 'private' ? 'private' : 'public', updated_at: new Date().toISOString() };
+  const githubEvidence = project.repo_url ? await fetchGitHubRepositoryEvidence(project.repo_url) : null;
+  const withEvidence = { ...project, github_evidence: githubEvidence || {} };
+  const score = calculateProjectScore(withEvidence);
+  return { ...project, github_evidence: withEvidence.github_evidence, score: score.score, score_breakdown: score.breakdown, extracted_skills: extractProjectSkills(withEvidence) };
 }
 function recruiterProject(body) {
   const title = cleanText(body.title, 120);
@@ -45,13 +53,33 @@ async function getPortfolio(req, res) {
 }
 async function savePortfolioProject(req, res) {
   try {
-    const fields = studentProject(req.body || {});
+    const fields = await studentProject(req.body || {});
     const db = getSupabase();
-    const row = req.params.id
-      ? throwIfError(await db.from('student_projects').update(fields).eq('id', req.params.id).eq('user_id', req.user._id).select('*').maybeSingle())
-      : throwIfError(await db.from('student_projects').insert({ ...fields, user_id: req.user._id }).select('*').single());
+    if (req.params.id && !Object.keys(fields.github_evidence || {}).length) {
+      const previous = throwIfError(await db.from('student_projects').select('github_evidence').eq('id', req.params.id).eq('user_id', req.user._id).maybeSingle());
+      fields.github_evidence = previous?.github_evidence || {};
+      const evidenceProject = { ...fields, github_evidence: fields.github_evidence };
+      const evidenceScore = calculateProjectScore(evidenceProject);
+      fields.score = evidenceScore.score;
+      fields.score_breakdown = evidenceScore.breakdown;
+      fields.extracted_skills = extractProjectSkills(evidenceProject);
+    }
+    const save = payload => req.params.id
+      ? db.from('student_projects').update(payload).eq('id', req.params.id).eq('user_id', req.user._id).select('*').maybeSingle()
+      : db.from('student_projects').insert({ ...payload, user_id: req.user._id }).select('*').single();
+    let result = await save(fields);
+    if (result.error && isMissingColumn(result.error) && 'score' in fields) {
+      const compatible = { ...fields };
+      delete compatible.score;
+      delete compatible.score_breakdown;
+      delete compatible.extracted_skills;
+      delete compatible.github_evidence;
+      result = await save(compatible);
+    }
+    const row = throwIfError(result);
     if (!row) return res.status(404).json({ message: 'Project not found' });
     await recordActivity(req.user._id, req.user.timezone, 'project', `Added ${fields.title}`);
+    await recomputePortfolioEvidence(req.user._id).catch(error => { if (!isMissingColumn(error)) throw error; });
     return res.status(req.params.id ? 200 : 201).json({ project: row });
   } catch (error) { return sendError(res, error, 'Could not save project'); }
 }
@@ -59,6 +87,7 @@ async function deletePortfolioProject(req, res) {
   try {
     const result = throwIfError(await getSupabase().from('student_projects').delete().eq('id', req.params.id).eq('user_id', req.user._id).select('id'));
     if (!result.length) return res.status(404).json({ message: 'Project not found' });
+    await recomputePortfolioEvidence(req.user._id).catch(error => { if (!isMissingColumn(error)) throw error; });
     return res.status(204).end();
   } catch (error) { return sendError(res, error, 'Could not delete project'); }
 }
