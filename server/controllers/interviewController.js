@@ -1,5 +1,4 @@
 const { getSupabase, mapProfile, throwIfError } = require('../services/supabase');
-const { createDailyRoom } = require('../services/dailyMeetings');
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 function validSchedule(value) {
@@ -68,14 +67,9 @@ async function respond(req, res) {
     if (row.status !== 'pending') return res.status(409).json({ message: 'This invitation has already been answered' });
     if (!['accept', 'decline'].includes(req.body.action)) return res.status(400).json({ message: 'Choose accept or decline' });
     const updated = throwIfError(await db.from('recruiter_interviews').update({ status: req.body.action === 'accept' ? 'accepted' : 'declined', responded_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq('id', row.id).select('*').single());
-    let meetingSetupMessage = '';
-    if (req.body.action === 'accept') {
-      try { await createDailyRoom('interview', updated); }
-      catch (error) { meetingSetupMessage = error.message; }
-    }
     const name = req.user.company || req.user.name;
     await notify(req, row.recruiter_id, req.body.action === 'accept' ? 'INTERVIEW_ACCEPTED' : 'INTERVIEW_DECLINED', `Interview ${req.body.action}ed`, `${req.user.name} ${req.body.action}ed your interview invitation.`, row.id);
-    return res.json({ interview: updated, meetingSetupMessage, message: req.body.action === 'accept' ? `Interview with ${name} accepted` : 'Interview declined' });
+    return res.json({ interview: updated, message: req.body.action === 'accept' ? `Interview with ${name} accepted` : 'Interview declined' });
   } catch (error) { console.error('[Interview respond]', error.message); return res.status(500).json({ message: 'Could not respond to interview invitation' }); }
 }
 

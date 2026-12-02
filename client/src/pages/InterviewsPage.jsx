@@ -33,7 +33,7 @@ export default function InterviewsPage() {
     setNotice('');
     try {
       const { data } = await api.put(`/interviews/${item.id}/respond`, { action });
-      setNotice([data.message, data.meetingSetupMessage].filter(Boolean).join(' '));
+      setNotice(data.message);
       await load();
     } catch (e) { setError(e.response?.data?.message || 'Could not update this invitation.'); }
     finally { setBusy(''); }

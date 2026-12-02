@@ -1,6 +1,7 @@
 const axios = require('axios');
+const { createHash } = require('crypto');
 const { getSupabase, mapProfile, throwIfError } = require('../services/supabase');
-const { createDailyRoom, createDailyToken, deleteDailyRoom, scheduledWindow } = require('../services/dailyMeetings');
+const { scheduledWindow } = require('../services/meetingSchedule');
 const { updateStudentReputation } = require('../services/matchingService');
 
 const CODE_LANGUAGES = ['javascript', 'typescript', 'python', 'java', 'cpp', 'c', 'go', 'sql', 'plaintext'];
@@ -33,10 +34,11 @@ async function resolveMeeting(req, { allowEnded = true } = {}) {
   const meetingTitle = type === 'session'
     ? (record.topics_requested || []).join(', ') || 'Peer learning session'
     : record.message || 'Recruiter interview';
-  const expiresAt = record.meeting_expires_at ? new Date(record.meeting_expires_at).getTime() : scheduledWindow(schedule).expiresAt;
+  const expiresAt = scheduledWindow(schedule).expiresAt;
   return {
     type, record, table: tableFor(type), room: socketRoom(type, record.id),
     participantIds, self, peer, schedule, meetingTitle, expiresAt,
+    jitsiRoom: `devswap-${createHash('sha256').update(`${type}:${record.id}`).digest('hex').slice(0, 32)}`,
     callRole: type === 'interview' && self.role === 'RECRUITER' ? 'host' : 'participant'
   };
 }
@@ -64,7 +66,7 @@ async function meetingInfo(req, res) {
       title: meeting.meetingTitle,
       prompt: meeting.record.interview_prompt || '',
       schedule: meeting.schedule,
-      roomName: meeting.record.daily_room_name || null,
+      jitsiRoom: meeting.jitsiRoom,
       expiresAt: meeting.expiresAt,
       startsAt: window.startAt,
       self: { id: meeting.self.id, name: meeting.self.name, avatar: meeting.self.avatar, role: meeting.self.role },
@@ -77,32 +79,6 @@ async function meetingInfo(req, res) {
   } catch (error) {
     console.error('[Meeting info]', error.message);
     return res.status(500).json({ message: 'Could not load the meeting room' });
-  }
-}
-
-async function meetingToken(req, res) {
-  try {
-    const meeting = await resolveMeeting(req, { allowEnded: false });
-    if (sendResolutionError(res, meeting)) return;
-    if (meeting.expiresAt <= Date.now()) return res.status(410).json({ message: 'This meeting window has ended' });
-    const window = scheduledWindow(meeting.schedule);
-    const joinOpensAt = window.startAt - 10 * 60 * 1000;
-    if (Date.now() < joinOpensAt) return res.status(409).json({ message: 'The meeting room opens 10 minutes before its scheduled time', startsAt: window.startAt });
-    let roomName = meeting.record.daily_room_name;
-    let roomUrl = meeting.record.daily_room_url;
-    let expiresAt = meeting.expiresAt;
-    if (!roomName || expiresAt <= Date.now()) {
-      const room = await createDailyRoom(meeting.type, meeting.record);
-      roomName = room.roomName;
-      roomUrl = room.roomUrl;
-      expiresAt = room.expiresAt;
-    }
-    const token = await createDailyToken(roomName, { id: meeting.self.id, name: meeting.self.name }, meeting.callRole, expiresAt);
-    if (!roomUrl) throw new Error('Daily room URL is missing. Recreate the meeting room.');
-    return res.json({ roomUrl, roomName, token, expiresAt });
-  } catch (error) {
-    console.error('[Meeting token]', error.message);
-    return res.status(503).json({ message: error.message || 'Could not prepare the private meeting room' });
   }
 }
 
@@ -247,8 +223,6 @@ async function finishMeeting(req, res) {
         const completed = throwIfError(await getSupabase().from('session_requests').update({ status: 'completed', completed_at: new Date().toISOString() }).eq('id', session.id).eq('status', 'accepted').select('id').maybeSingle());
         if (!completed) return res.status(409).json({ message: 'This session has already ended' });
         const reputation = await Promise.all([session.from_user, session.to_user].map(updateStudentReputation));
-        try { await deleteDailyRoom(session.daily_room_name); }
-        catch (error) { console.error('[End Daily room]', error.message); }
         req.app.get('io')?.to(`room_${session.room_id}`).emit('session:ended', { sessionId: session.id });
         req.app.get('io')?.to(meeting.room).emit('meeting:ended', { status: 'completed' });
         return res.json({ message: 'Session ended', completed: true, reputation: { [session.from_user]: reputation[0], [session.to_user]: reputation[1] }, redirect: `/meeting/${session.id}` });
@@ -258,8 +232,6 @@ async function finishMeeting(req, res) {
     if (req.body.endForEveryone) {
       if (meeting.self.role !== 'RECRUITER') return res.status(403).json({ message: 'Only the interviewer can end this interview for everyone' });
       const updated = throwIfError(await getSupabase().from('recruiter_interviews').update({ status: 'completed', updated_at: new Date().toISOString() }).eq('id', meeting.record.id).select('*').single());
-      try { await deleteDailyRoom(meeting.record.daily_room_name); }
-      catch (error) { console.error('[End interview room]', error.message); }
       req.app.get('io')?.to(meeting.room).emit('meeting:ended', { status: updated.status });
       return res.json({ message: 'Interview ended', completed: true, redirect: `/meeting/${meeting.record.id}` });
     }
@@ -271,4 +243,4 @@ async function finishMeeting(req, res) {
   }
 }
 
-module.exports = { resolveMeeting, meetingInfo, meetingToken, saveState, savePersonalNotes, listMessages, sendMessage, runCode, finishMeeting, socketRoom };
+module.exports = { resolveMeeting, meetingInfo, saveState, savePersonalNotes, listMessages, sendMessage, runCode, finishMeeting, socketRoom };

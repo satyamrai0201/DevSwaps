@@ -9,7 +9,6 @@ const messageLimiter = rateLimit({ windowMs: 60 * 1000, limit: 40, standardHeade
 
 router.use(auth);
 router.get('/:id', controller.meetingInfo);
-router.post('/:id/token', controller.meetingToken);
 router.put('/:id/state', controller.saveState);
 router.put('/:id/notes', controller.savePersonalNotes);
 router.get('/:id/messages', controller.listMessages);

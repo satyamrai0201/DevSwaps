@@ -158,6 +158,18 @@ io.on('connection', (socket) => {
     if (socket.rooms.has(room)) socket.leave(room);
   });
 
+  socket.on('meeting:collab', payload => {
+    if (!payload || typeof payload !== 'object' || !['session', 'interview'].includes(payload.meetingType) || typeof payload.meetingId !== 'string') return;
+    const room = socketRoom(payload.meetingType, payload.meetingId);
+    if (!socket.rooms.has(room)) return;
+    let size = 0;
+    try { size = Buffer.byteLength(JSON.stringify(payload)); } catch { return; }
+    if (size > 64000) return;
+    const kind = payload.kind;
+    if (kind === 'shared-notes' && typeof payload.value === 'string' && payload.value.length <= 20000) socket.to(room).emit('meeting:collab', { kind, value: payload.value });
+    if (kind === 'code' && payload.value && typeof payload.value.code === 'string' && payload.value.code.length <= 50000 && typeof payload.value.language === 'string') socket.to(room).emit('meeting:collab', { kind, value: payload.value });
+  });
+
   socket.on('disconnect', () => {
     // Clean up
   });

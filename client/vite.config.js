@@ -11,7 +11,6 @@ export default defineConfig(({ mode }) => {
       rollupOptions: {
         output: {
           manualChunks(id) {
-            if (id.includes('/node_modules/@daily-co/')) return 'daily-video';
             if (id.includes('/node_modules/monaco-editor/')) return 'monaco-editor';
           }
         }

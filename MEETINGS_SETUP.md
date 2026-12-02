@@ -1,32 +1,15 @@
-# DevSwap meetings setup
+# DevSwap meetings
 
-DevSwap uses private Daily video rooms. The Daily key and code runner settings belong on the server only.
+Meetings use the Jitsi Meet IFrame API at `meet.jit.si`. There is no video provider key or Google Calendar permission to configure. The call opens inside the DevSwap meeting room; meeting chat, shared and private notes, the collaborative code editor, code runner, and session reputation stay in DevSwap.
 
-## 1. Apply the database migration
+Apply the new Supabase migration `supabase/migrations/202612020006_remove_daily_video.sql` after your existing meeting migration to remove the old video provider columns. No client or server environment variables are added for Jitsi.
 
-In Supabase, open **SQL Editor**, paste and run [`supabase/migrations/202612020005_in_app_meetings.sql`](supabase/migrations/202612020005_in_app_meetings.sql). This adds private meeting notes and chat storage and the Daily room fields used by accepted sessions and interviews.
+## Test a meeting
 
-## 2. Configure local development
+1. Start DevSwap and sign in as two different users in separate browser profiles.
+2. Create and accept a peer session, or create and accept an interview invitation.
+3. Open the same accepted meeting from both accounts and choose **Join meeting**.
+4. Allow camera and microphone access in the browser. Test the in-call Jitsi controls, then use the DevSwap tabs for chat, notes, and code.
+5. End a peer session to update reputation, then submit the peer rating.
 
-Copy `server/.env.example` to `server/.env`, then set:
-
-- `DAILY_API_KEY`: Create a Daily account and copy the API key from its developer settings. Keep this value server-side.
-- `JUDGE0_API_URL`: Defaults to `https://ce.judge0.com`. This community endpoint can have rate limits or availability changes. For predictable use, configure a Judge0-compatible host and set its URL and optional token.
-- Existing Supabase and Google login values in that file remain required for the app.
-
-Restart the server after changing environment values. Do not add `DAILY_API_KEY` or `JUDGE0_API_KEY` to the client env or any `VITE_*` variable.
-
-## 3. Configure Vercel when you deploy
-
-Add `DAILY_API_KEY`, `JUDGE0_API_URL`, and (if needed) `JUDGE0_API_KEY` to the Vercel project's **Environment Variables** for Production and Preview as appropriate. Keep them server variables; do not use the `VITE_` prefix. The existing Supabase and Google login variables are still needed. Redeploy after changing values so the server function receives them.
-
-The app no longer requests Google Calendar access to create meeting links. Google OAuth is still used for sign-in only.
-
-## 4. Verify a live meeting with two people
-
-1. Start the local app with `npm run dev` and sign in as two different accounts in separate browser profiles.
-2. Create a peer session request, accept it as the other student, then open the accepted session from both accounts.
-3. Check camera/mic preview and device selection before joining; test mute, camera, screen share, chat, shared notes, personal notes, code editing, and feedback after ending the session.
-4. For interview testing, send an invite from a recruiter account, accept it as the student, and open the same interview from both accounts.
-
-Daily's free plan includes 10,000 participant-minutes per month; usage beyond the free amount is billed. Check current Daily pricing before opening the app to broader traffic. The public Judge0 CE endpoint is suitable for evaluation only and does not provide an availability guarantee.
+The public Jitsi host may ask the first participant to authenticate or wait for a moderator. For production traffic that needs reliable room creation and access control, use a managed Jitsi deployment/JaaS or self-host Jitsi and change the host in `client/src/pages/MeetingRoomPage.jsx`.

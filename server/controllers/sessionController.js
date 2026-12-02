@@ -1,7 +1,6 @@
 const { randomBytes } = require('crypto');
 const { getSupabase, mapProfile, throwIfError } = require('../services/supabase');
 const { updateStudentReputation } = require('../services/matchingService');
-const { createDailyRoom, deleteDailyRoom } = require('../services/dailyMeetings');
 
 const roomId = () => `devswap-${randomBytes(10).toString('hex')}`;
 const WEEKDAYS = new Set(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']);
@@ -31,8 +30,6 @@ const mapSession = (row, profiles = {}) => ({
   toUser: profiles[row.to_user] || row.to_user,
   topicsOffered: row.topics_offered, topicsRequested: row.topics_requested,
   proposedTime: row.proposed_time, roomId: row.room_id,
-  dailyRoomName: row.daily_room_name || null, dailyRoomUrl: row.daily_room_url || null,
-  meetingExpiresAt: row.meeting_expires_at || null,
   sharedNotes: row.shared_notes, codeSnippet: row.meeting_code || row.code_snippet,
   completedAt: row.completed_at, createdAt: row.created_at
 });
@@ -80,12 +77,7 @@ async function requestSession(req, res) {
       room_id: roomId()
     }).select('*').single());
     if (!demoMode) await addNotification(db, toUserId, 'SESSION_REQUEST', 'New peer session request', `${req.user.name} invited you to a teaching session.`, { sessionId: session.id, fromUserId: req.user._id }, req.app.get('io'));
-    let meetingSetupMessage = '';
-    if (demoMode) {
-      try { await createDailyRoom('session', session); }
-      catch (error) { meetingSetupMessage = error.message; }
-    }
-    return res.status(201).json({ message: demoMode ? 'Demo room is ready' : 'Session request sent', demoMode, meetingSetupMessage, session: mapSession(session) });
+    return res.status(201).json({ message: demoMode ? 'Demo room is ready' : 'Session request sent', demoMode, session: mapSession(session) });
   } catch (error) {
     console.error('[RequestSession Error]', error.message);
     return res.status(500).json({ message: 'Failed to create session request' });
@@ -106,18 +98,13 @@ async function respondSession(req, res) {
     const updates = action === 'accept' ? { status: 'accepted', ...(schedule ? { proposed_time: schedule } : {}) }
       : action === 'decline' ? { status: 'declined' } : { proposed_time: schedule };
     const updated = throwIfError(await db.from('session_requests').update(updates).eq('id', session.id).select('*').single());
-    let meetingSetupMessage = '';
-    if (action === 'accept') {
-      try { await createDailyRoom('session', updated); }
-      catch (error) { meetingSetupMessage = error.message; }
-    }
     if (action !== 'reschedule') {
       const title = action === 'accept' ? 'Session request accepted' : 'Session request declined';
       const message = action === 'accept' ? `${req.user.name} accepted your session request.` : `${req.user.name} is unavailable for this request.`;
       await addNotification(db, session.from_user, action === 'accept' ? 'SESSION_ACCEPTED' : 'SESSION_DECLINED', title, message, { sessionId: session.id, roomId: session.room_id }, req.app.get('io'));
     }
     const [from, to] = await Promise.all([db.from('profiles').select('*').eq('id', session.from_user).single(), db.from('profiles').select('*').eq('id', session.to_user).single()]);
-    return res.json({ message: `Session ${action}ed`, meetingSetupMessage, session: mapSession(updated, { [session.from_user]: mapProfile(throwIfError(from)), [session.to_user]: mapProfile(throwIfError(to)) }) });
+    return res.json({ message: `Session ${action}ed`, session: mapSession(updated, { [session.from_user]: mapProfile(throwIfError(from)), [session.to_user]: mapProfile(throwIfError(to)) }) });
   } catch (error) {
     console.error('[RespondSession Error]', error.message);
     return res.status(500).json({ message: 'Failed to update session' });
@@ -170,8 +157,6 @@ async function completeSession(req, res) {
     if (session.status !== 'accepted') return res.status(409).json({ message: 'Only accepted sessions can be completed' });
     const completed = throwIfError(await db.from('session_requests').update({ status: 'completed', completed_at: new Date().toISOString() }).eq('id', session.id).select('*').single());
     const [fromReputation, toReputation] = await Promise.all([session.from_user, session.to_user].map(updateStudentReputation));
-    try { await deleteDailyRoom(session.daily_room_name); }
-    catch (error) { console.error('[End Daily room]', error.message); }
     req.app.get('io')?.to(`room_${session.room_id}`).emit('session:ended', { sessionId: session.id });
     return res.json({ message: 'Session marked as completed', session: mapSession(completed), reputation: { [session.from_user]: fromReputation, [session.to_user]: toReputation } });
   } catch (error) {

@@ -63,7 +63,7 @@ export default function SessionsPage() {
     setActionLoading(sessionId);
     try {
       const { data } = await api.put(`/sessions/${sessionId}/respond`, { action });
-      if (action === 'accept') setActionMessage(data.meetingSetupMessage || 'Session accepted. Your in-app meeting room is ready.');
+      if (action === 'accept') setActionMessage('Session accepted. Your meeting room is ready.');
       await fetchSessions();
     } catch (err) {
       alert(err.response?.data?.message || 'Failed to update session');
