@@ -14,7 +14,9 @@ async function status(req, res) {
 async function callback(req, res) {
   const frontend = calendar.FRONTEND_URL();
   try {
-    if (req.query.error) throw new Error(req.query.error === 'access_denied' ? 'Google Calendar access was not granted.' : 'Google Calendar authorization failed.');
+    if (req.query.error) throw new Error(req.query.error === 'access_denied'
+      ? 'Google blocked Calendar access. Add this Google account as a Test user in Google Auth Platform → Audience, then reconnect. For public access, publish and verify the Calendar scope.'
+      : 'Google Calendar authorization failed. Check the OAuth client and redirect URI, then reconnect.');
     if (!req.query.code || !req.query.state) throw new Error('Google did not return an authorization code. Connect again.');
     await calendar.handleOAuthCallback(String(req.query.code), String(req.query.state));
     return res.redirect(`${frontend}/settings?calendar=connected`);

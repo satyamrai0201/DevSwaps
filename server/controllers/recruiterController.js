@@ -26,7 +26,7 @@ async function searchTalent(req, res) {
       db.from('profiles').select('id,name,college,grad_year,avatar,handles,badges,reputation,bio,target_roles').eq('role', 'STUDENT').limit(1000),
       db.from('passports').select('*').gte('score', minScore).limit(1000)
     ]);
-    const profiles = throwIfError(profileResult).filter(profile => process.env.NODE_ENV !== 'production' || !String(profile.bio || '').startsWith('[DEVSWAP_SAMPLE]'));
+    const profiles = throwIfError(profileResult).filter(profile => process.env.NODE_ENV !== 'production' || process.env.DEMO_MODE === 'true' || !String(profile.bio || '').startsWith('[DEVSWAP_SAMPLE]'));
     const passports = throwIfError(passportResult);
     const passportMap = new Map(passports.map(passport => [passport.user_id, passport]));
     const snapshotStart = new Date();

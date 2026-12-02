@@ -198,7 +198,7 @@ async function getProjectMatches(req, res) {
       db.from('profiles').select('id,name,college,grad_year,avatar,handles,badges,reputation,bio').eq('role','STUDENT').in('id',ids),
       db.from('passports').select('user_id,score,strong_topics') .in('user_id',ids)
     ]);
-    const profileRows = throwIfError(profiles).filter(profile => process.env.NODE_ENV !== 'production' || !isSample(profile));
+    const profileRows = throwIfError(profiles).filter(profile => process.env.NODE_ENV !== 'production' || process.env.DEMO_MODE === 'true' || !isSample(profile));
     const passportMap = new Map(throwIfError(passports).map(row => [row.user_id,row]));
     const portfolioByStudent = new Map();
     for (const item of projects) portfolioByStudent.set(item.user_id, [...(portfolioByStudent.get(item.user_id) || []), item]);
@@ -221,7 +221,7 @@ async function inviteCandidate(req, res) {
     if (!project || project.status !== 'open') return res.status(404).json({ message: 'Open project not found' });
     const student = throwIfError(await db.from('profiles').select('id,role,bio').eq('id', req.body?.studentId).maybeSingle());
     if (!student || student.role !== 'STUDENT') return res.status(404).json({ message: 'Student not found' });
-    if (isSample(student)) return res.status(409).json({ message: 'Sample profiles cannot receive live project invitations. Invite an active student instead.' });
+    if (isSample(student) && process.env.DEMO_MODE !== 'true') return res.status(409).json({ message: 'Preview profiles are read-only. Invite an active student instead.' });
     const existing=throwIfError(await db.from('project_invites').select('id,status').eq('project_id',project.id).eq('student_id',student.id).maybeSingle());
     if(existing&&['pending','interested'].includes(existing.status)) return res.status(409).json({message:'This student already has an active invitation or response'});
     const invite = throwIfError(await db.from('project_invites').upsert({ project_id: project.id, recruiter_id: req.user._id, student_id: student.id, message: cleanText(req.body?.message,1000), status: 'pending', updated_at: new Date().toISOString() }, { onConflict: 'project_id,student_id' }).select('*').single());

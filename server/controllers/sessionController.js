@@ -64,7 +64,7 @@ async function requestSession(req, res) {
     if (!target || target.role !== 'STUDENT') return res.status(404).json({ message: 'Student not found' });
     const targetProfile = throwIfError(await db.from('profiles').select('bio').eq('id', toUserId).single());
     const isSample = String(targetProfile.bio || '').startsWith('[DEVSWAP_SAMPLE]');
-    if (isSample) return res.status(409).json({ message: 'Sample profiles are for preview only. Invite a real student to schedule a live session.' });
+    if (isSample && process.env.DEMO_MODE !== 'true') return res.status(409).json({ message: 'Preview profiles are read-only. Invite a real student to schedule a live session.' });
     const existing = throwIfError(await db.from('session_requests').select('id').in('status', ['requested', 'scheduled', 'rescheduled', 'in_progress'])
       .or(`and(from_user.eq.${req.user._id},to_user.eq.${toUserId}),and(from_user.eq.${toUserId},to_user.eq.${req.user._id})`).limit(1));
     if (existing.length) return res.status(409).json({ message: 'You already have an active request with this student' });

@@ -62,8 +62,9 @@ async function findPeerMatches(currentUserId, filters = {}) {
 
   const candidates = throwIfError(await db.from('profiles')
     .select('*').eq('role', 'STUDENT').limit(1000));
+  const demoMode = process.env.DEMO_MODE === 'true';
   const eligible = candidates.filter(candidate => !excluded.has(candidate.id) &&
-    (process.env.NODE_ENV !== 'production' || !String(candidate.bio || '').startsWith('[DEVSWAP_SAMPLE]')));
+    (process.env.NODE_ENV !== 'production' || demoMode || !String(candidate.bio || '').startsWith('[DEVSWAP_SAMPLE]')));
   if (!eligible.length) return [];
   const passports = throwIfError(await db.from('passports')
     .select('*').in('user_id', eligible.map(candidate => candidate.id)));

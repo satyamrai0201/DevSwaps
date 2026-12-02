@@ -1,8 +1,8 @@
 require('dotenv').config({ path: require('path').resolve(__dirname, '../.env') });
 const { getSupabase, throwIfError } = require('../services/supabase');
 
-if (process.env.NODE_ENV === 'production') {
-  console.error('Preview profiles cannot be seeded in production.');
+if (process.env.NODE_ENV === 'production' && process.env.DEMO_MODE !== 'true') {
+  console.error('Set DEMO_MODE=true explicitly to seed clearly labeled preview profiles in production.');
   process.exit(1);
 }
 
