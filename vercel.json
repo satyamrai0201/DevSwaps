@@ -13,5 +13,8 @@
     { "source": "/api", "destination": "/api/index?__devswap_path=" },
     { "source": "/api/:path*", "destination": "/api/index?__devswap_path=:path*" },
     { "source": "/(.*)", "destination": "/index.html" }
+  ],
+  "crons": [
+    { "path": "/api/cron", "schedule": "* * * * *" }
   ]
 }
