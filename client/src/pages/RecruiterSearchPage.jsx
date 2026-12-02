@@ -43,10 +43,6 @@ export default function RecruiterSearchPage() {
   const [sortBy, setSortBy] = useState('score');
   const [filtersOpen, setFiltersOpen] = useState(false);
 
-  // Shortlists state
-  const [shortlists, setShortlists] = useState([]);
-  const [activeCandidateForShortlist, setActiveCandidateForShortlist] = useState(null);
-  const [newShortlistName, setNewShortlistName] = useState('');
   const [shortlistSuccessMsg, setShortlistSuccessMsg] = useState(null);
 
   // Passport Preview Modal
@@ -102,18 +98,8 @@ export default function RecruiterSearchPage() {
     }
   };
 
-  const fetchShortlists = async () => {
-    try {
-      const res = await api.get('/recruiter/shortlists');
-      setShortlists(res.data || []);
-    } catch (err) {
-      console.error(err);
-    }
-  };
-
   useEffect(() => {
     fetchTalent();
-    fetchShortlists();
   }, [minScore, selectedTopics, minReputation, verifiedMentorOnly, gradYear, targetRole, sortBy]);
 
   const handleSearchSubmit = (e) => {
@@ -126,40 +112,6 @@ export default function RecruiterSearchPage() {
       setSelectedTopics(selectedTopics.filter(t => t !== topic));
     } else {
       setSelectedTopics([...selectedTopics, topic]);
-    }
-  };
-
-  const handleAddToShortlist = async (shortlistId, studentId) => {
-    try {
-      await api.put(`/recruiter/shortlists/${shortlistId}`, {
-        action: 'add',
-        studentId
-      });
-      await fetchShortlists();
-      setShortlistSuccessMsg('Student added to shortlist!');
-      setTimeout(() => setShortlistSuccessMsg(null), 3000);
-      setActiveCandidateForShortlist(null);
-    } catch (err) {
-      alert('Failed to update shortlist');
-    }
-  };
-
-  const handleCreateShortlistAndAdd = async (e) => {
-    e.preventDefault();
-    if (!newShortlistName.trim() || !activeCandidateForShortlist) return;
-
-    try {
-      await api.post('/recruiter/shortlists', {
-        name: newShortlistName.trim(),
-        studentIds: [activeCandidateForShortlist._id]
-      });
-      setNewShortlistName('');
-      await fetchShortlists();
-      setShortlistSuccessMsg('Created shortlist and added candidate!');
-      setTimeout(() => setShortlistSuccessMsg(null), 3000);
-      setActiveCandidateForShortlist(null);
-    } catch (err) {
-      alert('Failed to create shortlist');
     }
   };
 
@@ -371,11 +323,11 @@ export default function RecruiterSearchPage() {
                     </button>
 
                     <button
-                      onClick={() => setActiveCandidateForShortlist(student)}
+                      onClick={async () => { try { await api.post('/recruiter/pipeline',{studentId:student._id}); setShortlistSuccessMsg(`${student.name} added to the hiring pipeline.`); } catch(e) { setSearchError(e.response?.data?.message || 'Could not add candidate to the pipeline.'); } }}
                       className="px-3.5 py-2 rounded-xl bg-[var(--surface-inverse)] text-white text-xs font-extrabold hover:bg-neutral-800 flex items-center space-x-1 shadow-sm"
                     >
                       <Bookmark className="w-3.5 h-3.5" />
-                      <span>Shortlist</span>
+                      <span>Add to pipeline</span>
                     </button>
                   </div>
                 </div>
@@ -384,75 +336,6 @@ export default function RecruiterSearchPage() {
           )}
         </div>
       </main>
-
-      {/* Candidate Shortlist Modal */}
-      {activeCandidateForShortlist && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in text-[var(--color-ink)]">
-          <div className="bg-white rounded-4xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-gray-100 relative">
-            <button
-              onClick={() => setActiveCandidateForShortlist(null)}
-              className="absolute top-5 right-5 p-2 rounded-full hover:bg-gray-100 text-gray-500"
-            >
-              <X className="w-5 h-5" />
-            </button>
-
-            <h3 className="text-xl font-black text-[var(--color-ink)]">
-              Shortlist {activeCandidateForShortlist.name}
-            </h3>
-            <p className="text-xs text-gray-500 mt-1 mb-5">
-              Add this student to an existing pipeline or create a new candidate list.
-            </p>
-
-            {/* Existing Shortlists */}
-            <div className="space-y-2 mb-6">
-              <span className="text-[10px] font-black uppercase text-gray-400 block">Existing Lists</span>
-              {shortlists.length === 0 ? (
-                <p className="text-xs text-gray-400 italic">No shortlists created yet.</p>
-              ) : (
-                shortlists.map(s => {
-                  const alreadyIn = s.studentIds?.some(st => (st._id || st) === activeCandidateForShortlist._id);
-                  return (
-                    <button
-                      key={s._id}
-                      onClick={() => !alreadyIn && handleAddToShortlist(s._id, activeCandidateForShortlist._id)}
-                      disabled={alreadyIn}
-                      className={`w-full p-3 rounded-2xl border text-xs font-bold flex items-center justify-between text-left ${
-                        alreadyIn
-                          ? 'bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed'
-                          : 'bg-[var(--surface-muted)] hover:bg-[var(--brand-primary)]/10 hover:border-[var(--brand-primary)] border-gray-200 text-[var(--color-ink)]'
-                      }`}
-                    >
-                      <span>{s.name} ({s.studentIds?.length || 0})</span>
-                      {alreadyIn ? <Check className="w-4 h-4 text-emerald-600" /> : <Plus className="w-4 h-4 text-gray-400" />}
-                    </button>
-                  );
-                })
-              )}
-            </div>
-
-            {/* Create New Shortlist Form */}
-            <form onSubmit={handleCreateShortlistAndAdd} className="pt-4 border-t border-gray-100">
-              <span className="text-[10px] font-black uppercase text-gray-400 block mb-2">Create New Shortlist</span>
-              <div className="flex space-x-2">
-                <input
-                  type="text"
-                  required
-                  value={newShortlistName}
-                  onChange={e => setNewShortlistName(e.target.value)}
-                  placeholder="e.g. SDE Interns Summer 2025"
-                  className="flex-1 p-2.5 rounded-xl bg-[var(--surface-muted)] border border-gray-200 text-xs font-medium"
-                />
-                <button
-                  type="submit"
-                  className="px-4 py-2.5 rounded-xl bg-[var(--brand-primary)] text-white text-xs font-black hover:bg-[var(--brand-strong)]"
-                >
-                  Create & Add
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
 
       {/* Candidate Full Passport Preview Modal */}
       {previewCandidate && (
@@ -545,7 +428,7 @@ export default function RecruiterSearchPage() {
                 <input aria-label="Interview message" value={interviewMessage} onChange={event => setInterviewMessage(event.target.value)} maxLength={1000} placeholder="Optional note about the role" className="min-w-0 rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs" />
                 <button disabled={interviewBusy} className="rounded-xl bg-[var(--brand-primary)] px-4 py-2 text-xs font-bold text-white disabled:opacity-50">{interviewBusy ? 'Sending…' : 'Send invite'}</button>
               </div>
-              {interviewNotice && <p role="status" className="mt-2 text-xs font-semibold text-violet-900">{interviewNotice}</p>}
+              {interviewNotice && <p role="status" className="mt-2 text-xs font-semibold text-violet-900">{interviewNotice}{/calendar|google/i.test(interviewNotice)&&<a href="/settings" className="ml-1 underline">Connect Google Calendar</a>}</p>}
             </form>
 
             {/* Privacy Notice */}

@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import Navbar from '../components/Navbar';
 import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
+import { CalendarDays, Link2Off } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
 
 const DAYS = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
 const ROLE_OPTIONS = ['Software Engineer','Frontend Engineer','Backend Engineer','Full Stack Engineer','Mobile Engineer','Data Engineer','Machine Learning Engineer','Product Designer','DevOps Engineer'];
@@ -11,6 +13,10 @@ export default function ProfileSettingsPage() {
   const [rolesText,setRolesText] = useState('');
   const [saving,setSaving] = useState(false);
   const [notice,setNotice] = useState('');
+  const [calendar,setCalendar] = useState({connected:false}); const [calendarError,setCalendarError] = useState(''); const [searchParams,setSearchParams] = useSearchParams();
+  useEffect(()=>{ api.get('/integrations/google-calendar/status').then(({data})=>setCalendar(data)).catch(()=>setCalendarError('Calendar connection status is unavailable.')); const state=searchParams.get('calendar'); if(state==='connected')setCalendarError('Google Calendar connected.'); else if(state==='error')setCalendarError(searchParams.get('message')||'Google Calendar could not connect.'); if(state) { searchParams.delete('calendar'); searchParams.delete('message'); setSearchParams(searchParams,{replace:true}); } },[]);
+  const connectCalendar=async()=>{setCalendarError('');try{const {data}=await api.post('/integrations/google-calendar/connect');window.location.assign(data.url);}catch(e){setCalendarError(e.response?.data?.message||'Could not connect Google Calendar.');}};
+  const disconnectCalendar=async()=>{setCalendarError('');try{await api.delete('/integrations/google-calendar');setCalendar({connected:false});setCalendarError('Google Calendar disconnected.');}catch(e){setCalendarError(e.response?.data?.message||'Could not disconnect Google Calendar.');}};
   useEffect(() => {
     const next = { name:user?.name||'', bio:user?.bio||'', college:user?.college||'', gradYear:user?.gradYear||'', company:user?.company||'', handles:{github:user?.handles?.github||'',leetcode:user?.handles?.leetcode||'',codeforces:user?.handles?.codeforces||''}, targetRoles:user?.targetRoles||[], availability:user?.availability||[], timezone:user?.timezone||Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC' };
     setForm(next); setRolesText(next.targetRoles.join(', '));
@@ -29,6 +35,7 @@ export default function ProfileSettingsPage() {
   };
   return <div className="min-h-screen bg-[var(--surface-page)] p-2 sm:p-5"><main className="min-h-[90vh] mx-auto max-w-5xl overflow-hidden rounded-[2rem] bg-white shadow-wollo"><Navbar/><div className="mx-auto max-w-3xl p-6 sm:p-12"><p className="text-xs font-extrabold uppercase tracking-widest text-[var(--brand-ink)]">Account</p><h1 className="mt-2 text-3xl sm:text-4xl font-black">Profile & settings</h1><p className="mt-2 text-sm text-gray-500">Keep your learning profile and availability up to date.</p>
   <form onSubmit={save} className="mt-8 space-y-7">
+    <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-gray-200 bg-white p-5"><div className="flex items-center gap-3"><CalendarDays className="text-violet-700"/><div><h2 className="font-bold">Google Calendar</h2><p className="mt-1 text-xs text-gray-500">{calendar.connected?`Connected${calendar.email?` as ${calendar.email}`:''}. Meeting confirmations create Calendar events and Meet links.`:'Connect to schedule sessions and interviews with Google Meet.'}</p>{calendarError&&<p role="status" className="mt-1 text-xs text-gray-600">{calendarError}</p>}</div></div>{calendar.connected?<button type="button" onClick={disconnectCalendar} className="inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold"><Link2Off size={14}/>Disconnect</button>:<button type="button" onClick={connectCalendar} className="rounded-lg bg-gray-900 px-4 py-2 text-sm font-bold text-white">Connect Google Calendar</button>}</section>
     <section className="rounded-3xl border border-gray-100 bg-[var(--surface-muted)] p-5 sm:p-7"><h2 className="text-lg font-black">Profile details</h2><p className="mt-1 text-xs text-gray-500">Your Google email is used for account access.</p><div className="mt-5 grid gap-4 sm:grid-cols-2">
       <label className="text-xs font-bold text-gray-600">Name<input required maxLength={100} value={form.name} onChange={field('name')} className="mt-1 block w-full rounded-xl border border-gray-200 bg-white p-3 text-sm"/></label>
       <label className="text-xs font-bold text-gray-600">Email<input disabled value={user?.email||''} className="mt-1 block w-full rounded-xl border border-gray-200 bg-gray-100 p-3 text-sm"/></label>

@@ -28,6 +28,7 @@ export default function SessionsPage() {
   const [activeTab, setActiveTab] = useState('upcoming');
   const [actionLoading, setActionLoading] = useState(null);
   const [actionMessage, setActionMessage] = useState('');
+  const [actionError,setActionError]=useState('');
 
   const fetchSessions = useCallback(async () => {
     try {
@@ -61,12 +62,13 @@ export default function SessionsPage() {
 
   const handleRespond = async (sessionId, action) => {
     setActionLoading(sessionId);
+    setActionError('');
     try {
       const { data } = await api.put(`/sessions/${sessionId}/respond`, { action });
-      if (action === 'accept') setActionMessage('Session accepted. Your meeting room is ready.');
+      if (action === 'accept') setActionMessage('Session scheduled. Open its details to join Google Meet.');
       await fetchSessions();
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to update session');
+      setActionError(err.response?.data?.message || 'Failed to update session');
     } finally {
       setActionLoading(null);
     }
@@ -78,6 +80,7 @@ export default function SessionsPage() {
         <Navbar isPurpleSection={false} />
 
         <div className="px-4 sm:px-8 md:px-12 pt-8">
+          {actionError && <div role="alert" className="mb-4 rounded-xl bg-rose-50 p-3 text-sm text-rose-800">{actionError}{/calendar|google/i.test(actionError)&&<Link className="ml-2 font-bold underline" to="/settings">Connect Google Calendar</Link>}</div>}
           {actionMessage && <div role="status" className="mb-5 rounded-2xl border border-violet-200 bg-violet-50 px-4 py-3 text-sm text-violet-900">{actionMessage}<button className="ml-3 font-bold underline" onClick={() => setActionMessage('')}>Dismiss</button></div>}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
             <div>

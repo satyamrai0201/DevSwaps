@@ -81,13 +81,13 @@ export default function Navbar({ isPurpleSection = false }) {
                     <span>Find Talent</span>
                   </Link>
                   <Link
-                    to="/recruiter/shortlists"
+                    to="/recruiter/pipeline"
                     className={`px-3.5 py-1.5 rounded-full transition-colors flex items-center space-x-1.5 ${
-                      location.pathname === '/recruiter/shortlists' ? 'bg-[var(--brand-primary)] text-white shadow-sm' : 'hover:bg-black/5'
+                      location.pathname === '/recruiter/pipeline' ? 'bg-[var(--brand-primary)] text-white shadow-sm' : 'hover:bg-black/5'
                     }`}
                   >
                     <BookmarkCheck className="w-4 h-4" />
-                    <span>Shortlists</span>
+                    <span>Pipeline</span>
                   </Link>
                   <Link to="/recruiter/profile" className={`px-3.5 py-1.5 rounded-full transition-colors flex items-center space-x-1.5 ${location.pathname === '/recruiter/profile' ? 'bg-[var(--brand-primary)] text-white shadow-sm' : 'hover:bg-black/5'}`}>
                     <Building2 className="w-4 h-4" /><span>Company Profile</span>
@@ -222,6 +222,7 @@ export default function Navbar({ isPurpleSection = false }) {
                 <Link to="/matches" onClick={() => setMobileMenuOpen(false)} className="px-3 py-2 rounded-xl hover:bg-gray-50">Find a Peer</Link>
                 <Link to="/sessions" onClick={() => setMobileMenuOpen(false)} className="px-3 py-2 rounded-xl hover:bg-gray-50">Sessions</Link>
                 <Link to="/projects" onClick={() => setMobileMenuOpen(false)} className="px-3 py-2 rounded-xl hover:bg-gray-50">Projects</Link>
+                <Link to="/opportunities" onClick={() => setMobileMenuOpen(false)} className="px-3 py-2 rounded-xl hover:bg-gray-50">Opportunities</Link>
                 <Link to="/interviews" onClick={() => setMobileMenuOpen(false)} className="px-3 py-2 rounded-xl hover:bg-gray-50">Interviews</Link>
                 <Link to="/settings" onClick={() => setMobileMenuOpen(false)} className="px-3 py-2 rounded-xl hover:bg-gray-50">Profile & settings</Link>
                 <button onClick={toggleTheme} className="text-left px-3 py-2 rounded-xl hover:bg-gray-50">{theme === 'dark' ? 'Light mode' : 'Dark mode'}</button>
@@ -238,7 +239,7 @@ export default function Navbar({ isPurpleSection = false }) {
             ) : (
               <>
                 <Link to="/recruiter" onClick={() => setMobileMenuOpen(false)} className="px-3 py-2 rounded-xl hover:bg-gray-50">Find Talent</Link>
-                <Link to="/recruiter/shortlists" onClick={() => setMobileMenuOpen(false)} className="px-3 py-2 rounded-xl hover:bg-gray-50">Shortlists</Link>
+                <Link to="/recruiter/pipeline" onClick={() => setMobileMenuOpen(false)} className="px-3 py-2 rounded-xl hover:bg-gray-50">Hiring pipeline</Link>
                 <Link to="/interviews" onClick={() => setMobileMenuOpen(false)} className="px-3 py-2 rounded-xl hover:bg-gray-50">Interviews</Link>
                 <Link to="/recruiter/profile" onClick={() => setMobileMenuOpen(false)} className="px-3 py-2 rounded-xl hover:bg-gray-50">Company Profile</Link>
                 <Link to="/recruiter/projects" onClick={() => setMobileMenuOpen(false)} className="px-3 py-2 rounded-xl hover:bg-gray-50">Projects</Link>

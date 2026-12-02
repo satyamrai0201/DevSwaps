@@ -97,15 +97,7 @@ export default function FindMatchPage() {
           timezone: Intl.DateTimeFormat().resolvedOptions().timeZone
         },
         message,
-        demoMode: Boolean(requestModalCandidate.user.isSample && import.meta.env.DEV)
       });
-
-      if (data.demoMode) {
-        setSuccessBanner('Demo session is ready. Open the room to try live video and collaborative coding.');
-        setRequestModalCandidate(null);
-        navigate(`/session/${data.session._id}`);
-        return;
-      }
       setSuccessBanner(`Session request sent to ${requestModalCandidate.user.name}!`);
       setRequestModalCandidate(null);
       // Refresh matches list
@@ -261,11 +253,11 @@ export default function FindMatchPage() {
 
                       <button
                         onClick={() => openRequestModal(match)}
-                        disabled={match.user.isSample && !import.meta.env.DEV}
+                        disabled={match.user.isSample}
                         title={match.user.isSample ? 'Development demo: open a sample session room' : 'Request a meeting and choose a time'}
                         className="px-5 py-2.5 rounded-2xl bg-[var(--surface-inverse)] text-white text-xs font-black hover:bg-neutral-800 transition-all hover:scale-105 active:scale-95 flex items-center space-x-1.5 shadow-sm disabled:opacity-45 disabled:cursor-not-allowed"
                       >
-                        <span>{match.user.isSample ? (import.meta.env.DEV ? 'Try demo session' : 'Preview only') : 'Request a meeting'}</span>
+                        <span>{match.user.isSample ? 'Preview profile' : 'Request a meeting'}</span>
                         <ArrowRight className="w-3.5 h-3.5" />
                       </button>
                     </div>
@@ -349,7 +341,7 @@ export default function FindMatchPage() {
                   />
                 </div>
               </div>
-              <p className="text-[11px] font-normal text-gray-500">Time uses your local time zone ({Intl.DateTimeFormat().resolvedOptions().timeZone}). The session room includes video and collaborative coding.{requestModalCandidate.user.isSample ? ' Demo mode opens a sample room immediately.' : ' Your private room is ready when your peer accepts.'}</p>
+              <p className="text-[11px] font-normal text-gray-500">Times use your local time zone ({Intl.DateTimeFormat().resolvedOptions().timeZone}). Once both people confirm, DevSwap creates a Google Meet link and adds the event to the organizer’s calendar.</p>
 
               <div>
                 <label className="block text-gray-700 uppercase tracking-wider text-[10px] font-bold mb-1">

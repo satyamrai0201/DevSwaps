@@ -17,12 +17,13 @@ const FindMatchPage = lazy(() => import('./pages/FindMatchPage'));
 const SessionsPage = lazy(() => import('./pages/SessionsPage'));
 const MeetingRoomPage = lazy(() => import('./pages/MeetingRoomPage'));
 const RecruiterSearchPage = lazy(() => import('./pages/RecruiterSearchPage'));
-const ShortlistsPage = lazy(() => import('./pages/ShortlistsPage'));
+const HiringPipelinePage = lazy(() => import('./pages/HiringPipelinePage'));
 const RecruiterProfilePage = lazy(() => import('./pages/RecruiterProfilePage'));
 const ProfileSettingsPage = lazy(() => import('./pages/ProfileSettingsPage'));
 const StudentProjectsPage = lazy(() => import('./pages/StudentProjectsPage'));
 const RecruiterProjectsPage = lazy(() => import('./pages/RecruiterProjectsPage'));
 const InterviewsPage = lazy(() => import('./pages/InterviewsPage'));
+const OpportunitiesPage = lazy(() => import('./pages/OpportunitiesPage'));
 
 export default function App() {
   return (
@@ -46,6 +47,7 @@ export default function App() {
               <Route path="/sessions" element={<SessionsPage />} />
               <Route path="/session/:id" element={<MeetingRoomPage />} />
               <Route path="/projects" element={<StudentProjectsPage />} />
+              <Route path="/opportunities" element={<OpportunitiesPage />} />
             </Route>
 
             {/* Interview invitations are shared by both account roles. */}
@@ -57,7 +59,8 @@ export default function App() {
             {/* Recruiter Protected Routes */}
             <Route element={<ProtectedRoute allowedRoles={['RECRUITER']} />}>
               <Route path="/recruiter" element={<RecruiterSearchPage />} />
-              <Route path="/recruiter/shortlists" element={<ShortlistsPage />} />
+              <Route path="/recruiter/pipeline" element={<HiringPipelinePage />} />
+              <Route path="/recruiter/shortlists" element={<Navigate to="/recruiter/pipeline" replace />} />
               <Route path="/recruiter/profile" element={<RecruiterProfilePage />} />
               <Route path="/recruiter/projects" element={<RecruiterProjectsPage />} />
             </Route>
