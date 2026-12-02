@@ -372,13 +372,14 @@ export default function RecruiterSearchPage() {
             <div className="p-6 rounded-3xl bg-[var(--accent)] flex items-center justify-between mb-6">
               <div>
                 <span className="text-xs font-black uppercase text-black">Skill Score</span>
-                <p className="text-xs opacity-75 mt-0.5">LeetCode, Codeforces & GitHub</p>
+                <p className="text-xs opacity-75 mt-0.5">GitHub, LeetCode & projects</p>
+                <p className="mt-1 text-[10px] font-semibold opacity-75">{previewCandidate.passport.confidence || 'Low'} confidence · {previewCandidate.passport.verifiedCoverage || 0}% evidence coverage</p>
               </div>
               <ScoreRing score={previewCandidate.passport.score} size={90} strokeWidth={8} color="var(--color-ink)" />
             </div>
 
             {/* Platform breakdowns */}
-            <div className="grid grid-cols-3 gap-3 mb-3 text-xs">
+            <div className="grid grid-cols-2 gap-3 mb-3 text-xs">
               <div className="p-4 rounded-2xl bg-[var(--accent-warm)] text-white">
                 <span className="font-black uppercase block text-[10px]">GitHub</span>
                 <span className="text-xl font-black">{previewCandidate.passport.platformStats?.github?.connected ? `${previewCandidate.passport.platformStats.github.publicRepos ?? 0} Repos` : '—'}</span>
@@ -389,18 +390,12 @@ export default function RecruiterSearchPage() {
                 <span className="text-xl font-black">{previewCandidate.passport.platformStats?.leetcode?.connected ? `${previewCandidate.passport.platformStats.leetcode.totalSolved ?? 0} Solved` : '—'}</span>
                 <span className="block text-[10px] mt-1">{previewCandidate.passport.platformStats?.leetcode?.isSelfReported ? 'Self-reported' : previewCandidate.passport.platformStats?.leetcode?.connected ? 'Public profile' : 'Not connected'}</span>
               </div>
-              <div className="p-4 rounded-2xl bg-[var(--brand-primary)] text-white">
-                <span className="font-black uppercase block text-[10px]">Codeforces</span>
-                <span className="text-xl font-black">{previewCandidate.passport.platformStats?.codeforces?.connected ? `${previewCandidate.passport.platformStats.codeforces.rating ?? 0} Rating` : '—'}</span>
-                <span className="block text-[10px] mt-1">{previewCandidate.passport.platformStats?.codeforces?.isSelfReported ? 'Self-reported' : previewCandidate.passport.platformStats?.codeforces?.connected ? 'Public profile' : 'Not connected'}</span>
-              </div>
             </div>
 
             <div className="flex flex-wrap gap-2 mb-6">
               {[
                 ['GitHub', previewCandidate.handles?.github, `https://github.com/${encodeURIComponent(previewCandidate.handles?.github || '')}`],
-                ['LeetCode', previewCandidate.handles?.leetcode, `https://leetcode.com/u/${encodeURIComponent(previewCandidate.handles?.leetcode || '')}/`],
-                ['Codeforces', previewCandidate.handles?.codeforces, `https://codeforces.com/profile/${encodeURIComponent(previewCandidate.handles?.codeforces || '')}`]
+                ['LeetCode', previewCandidate.handles?.leetcode, `https://leetcode.com/u/${encodeURIComponent(previewCandidate.handles?.leetcode || '')}/`]
               ].filter(([, handle]) => handle).map(([label, handle, url]) => (
                 <a key={label} href={url} target="_blank" rel="noreferrer" className="px-3 py-2 rounded-xl bg-white border border-gray-200 text-xs font-bold text-gray-700 hover:border-[var(--brand-primary)]">
                   {label} · {handle}

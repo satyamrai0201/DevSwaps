@@ -54,8 +54,7 @@ const UserSchema = new mongoose.Schema({
   },
   handles: {
     github: { type: String, default: '' },
-    leetcode: { type: String, default: '' },
-    codeforces: { type: String, default: '' }
+    leetcode: { type: String, default: '' }
   },
   availability: [AvailabilitySlotSchema],
   targetRoles: [{

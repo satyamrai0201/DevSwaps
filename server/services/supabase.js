@@ -25,6 +25,7 @@ function mapProfile(row) {
     _id: row.id,
     gradYear: row.grad_year,
     targetRoles: row.target_roles || [],
+    confirmedSkills: row.confirmed_skills || [],
     isOnboarded: row.is_onboarded,
     createdAt: row.created_at
   };
@@ -45,4 +46,8 @@ function throwIfError(result) {
   return result.data;
 }
 
-module.exports = { getSupabase, mapProfile, toProfileRow, throwIfError };
+function isMissingColumn(error) {
+  return Boolean(error && (error.code === '42703' || error.code === 'PGRST204' || /column .* does not exist|could not find the .* column/i.test(error.message || '')));
+}
+
+module.exports = { getSupabase, mapProfile, toProfileRow, throwIfError, isMissingColumn };

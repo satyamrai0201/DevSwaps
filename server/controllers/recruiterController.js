@@ -66,11 +66,11 @@ async function searchTalent(req, res) {
         isSample: String(profile.bio || '').startsWith('[DEVSWAP_SAMPLE]'),
         passport: {
           score: passport.score, subScores: passport.sub_scores,
+          scoreBreakdown: passport.score_breakdown, confidence: passport.score_breakdown?.confidence || 'Low', verifiedCoverage: passport.score_breakdown?.verifiedCoverage || 0,
           strongTopics: passport.strong_topics, weakTopics: passport.weak_topics,
           platformStats: {
             github: { connected: Boolean(stats.github?.connected), isSelfReported: Boolean(stats.github?.isSelfReported), publicRepos: stats.github?.publicRepos ?? null, starsReceived: stats.github?.starsReceived ?? null, starsSampledRepos: stats.github?.starsSampledRepos ?? null },
-            leetcode: { connected: Boolean(stats.leetcode?.connected), isSelfReported: Boolean(stats.leetcode?.isSelfReported), totalSolved: stats.leetcode?.totalSolved ?? null, contestRating: stats.leetcode?.contestRating ?? null },
-            codeforces: { connected: Boolean(stats.codeforces?.connected), isSelfReported: Boolean(stats.codeforces?.isSelfReported), rating: stats.codeforces?.rating ?? null, rank: stats.codeforces?.rank || 'unrated', solvedCount: stats.codeforces?.solvedCount ?? null, solvedCountWindow: stats.codeforces?.solvedCountWindow ?? 200 }
+            leetcode: { connected: Boolean(stats.leetcode?.connected), isSelfReported: Boolean(stats.leetcode?.isSelfReported), totalSolved: stats.leetcode?.totalSolved ?? null, contestRating: stats.leetcode?.contestRating ?? null }
           }
         }, growth30d
       }];
@@ -159,18 +159,19 @@ async function exportShortlistCsv(req, res) {
     const profiles = throwIfError(profileRows);
     const passports = throwIfError(passportRows);
     const passportMap = new Map(passports.map(item => [item.user_id, item]));
-    const columns = ['Name','College','Graduation Year','Skill Score','Skill Score Sources','LeetCode Score','LeetCode Data Source','Codeforces Score','Codeforces Data Source','GitHub Score','GitHub Data Source','Score Updated','Reputation','Verified Mentor','Strong Topics','GitHub Handle','LeetCode Handle','Codeforces Handle'];
+    const columns = ['Name','College','Graduation Year','Skill Score','Skill Score Sources','LeetCode Score','LeetCode Data Source','GitHub Score','GitHub Data Source','Projects Score','Score Updated','Reputation','Verified Mentor','Strong Topics','GitHub Handle','LeetCode Handle'];
     const lines = [columns.map(csvCell).join(',')];
     for (const student of profiles) {
       const passport = passportMap.get(student.id);
       const sub = passport?.sub_scores || {};
       const stats = passport?.platform_stats || {};
       const source = platform => !stats[platform]?.connected ? 'Not connected' : stats[platform].isSelfReported ? 'Self-reported' : stats[platform].syncWarning ? 'Public profile (last sync failed)' : 'Public profile';
-      const sources = ['github', 'leetcode', 'codeforces'].map(source).filter(value => value !== 'Not connected');
+      const sources = ['github', 'leetcode'].map(source).filter(value => value !== 'Not connected');
+      if (sub.projects != null) sources.push('Public portfolio evidence');
       const values = [student.name, student.college, student.grad_year || '', passport?.score ?? '', sources.length ? [...new Set(sources)].join('; ') : 'No platform data',
-        sub.leetcode ?? '', source('leetcode'), sub.codeforces ?? '', source('codeforces'), sub.github ?? '', source('github'), passport?.last_synced_at || '', student.reputation?.score ?? '',
+        sub.leetcode ?? '', source('leetcode'), sub.github ?? '', source('github'), sub.projects ?? '', passport?.last_synced_at || '', student.reputation?.score ?? '',
         (student.badges || []).some(badge => badge.id === 'verified_mentor') ? 'YES' : 'NO',
-        (passport?.strong_topics || []).join('; '), student.handles?.github || '', student.handles?.leetcode || '', student.handles?.codeforces || ''];
+        (passport?.strong_topics || []).join('; '), student.handles?.github || '', student.handles?.leetcode || ''];
       lines.push(values.map(csvCell).join(','));
     }
     const filename = `${shortlist.name.toLowerCase().replace(/[^a-z0-9]+/g, '_')}_export.csv`;

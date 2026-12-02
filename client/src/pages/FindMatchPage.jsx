@@ -155,9 +155,9 @@ export default function FindMatchPage() {
               <Users className="w-11 h-11 text-[var(--brand-ink)] mx-auto mb-4" />
               <h3 className="text-xl font-black text-gray-900">{topicFilter || availabilityOnly ? 'No peers match these filters' : 'Your next study partner is one profile away'}</h3>
               <p className="text-sm text-gray-600 mt-2 max-w-lg mx-auto">
-                {topicFilter || availabilityOnly ? 'Clear one or both filters to see more peers.' : user?.handles?.github || user?.handles?.leetcode || user?.handles?.codeforces
+                {topicFilter || availabilityOnly ? 'Clear one or both filters to see more peers.' : user?.handles?.github || user?.handles?.leetcode
                   ? 'There are no available peers to match right now. Invite a classmate and check back as more students join.'
-                  : 'Connect GitHub, LeetCode, or Codeforces so peers can find what you can teach and what you want to learn.'}
+                  : 'Connect GitHub or LeetCode and add projects so peers can see what you can teach and want to learn.'}
               </p>
               <div className="mt-6 flex flex-col sm:flex-row justify-center gap-3">
                 <a href="/passport" className="px-5 py-3 rounded-xl bg-[var(--brand-primary)] text-white text-sm font-bold hover:bg-[var(--brand-strong)]">
@@ -207,6 +207,7 @@ export default function FindMatchPage() {
                       </div>
                     </div>
 
+                    {match.details.reasons?.length > 0 && <p className="mb-3 rounded-xl bg-[var(--brand-soft)] px-3 py-2 text-xs font-semibold text-[var(--brand-ink)]">{match.details.reasons.join(' · ')}</p>}
                     {/* Skill Exchange Details */}
                     <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                       {/* You can teach */}

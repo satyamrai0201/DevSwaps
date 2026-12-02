@@ -111,12 +111,17 @@ export default function PublicPassportPage() {
               <span className="text-[10px] font-black uppercase text-black block">Skill Score</span>
               <span className="text-xs opacity-75">Calculated from saved stats</span>
             </div>
-            <ScoreRing score={passport.score} size={100} strokeWidth={9} color="var(--color-ink)" />
+            <div className="text-center"><ScoreRing score={passport.score} size={100} strokeWidth={9} color="var(--color-ink)"/><p className="mt-1 text-[10px] font-semibold text-gray-600">{passport.confidence || 'Low'} confidence</p></div>
           </div>
         </div>
 
+        <section className="mb-8 rounded-3xl border border-gray-100 bg-[var(--surface-muted)] p-5" aria-label="Skill score breakdown">
+          <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-black">Evidence breakdown</h2><span className="text-xs font-bold text-gray-500">{passport.verifiedCoverage || 0}% verified coverage</span></div>
+          <div className="mt-4 grid gap-3 sm:grid-cols-3">{[['GitHub','github'],['LeetCode','leetcode'],['Projects','projects']].map(([label,key])=><div key={key} className="rounded-2xl border border-gray-100 bg-white p-3"><p className="text-xs text-gray-500">{label}</p><p className="mt-1 text-lg font-black">{passport.subScores?.[key] == null ? '—' : `${passport.subScores[key]}/100`}</p></div>)}</div>
+        </section>
+
         {/* Platform Stat Tiles */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-8">
           <div className="p-5 rounded-3xl bg-[var(--accent-warm)] text-white">
             <GitBranch className="w-5 h-5 mb-2" />
             <span className="text-xs opacity-80 uppercase block">GitHub</span>
@@ -133,13 +138,6 @@ export default function PublicPassportPage() {
             <span className="text-[10px] block opacity-90 mt-1">{pStats.leetcode?.isSelfReported ? 'Self-reported' : pStats.leetcode?.connected ? 'Public profile data' : 'No profile data'}</span>
           </div>
 
-          <div className="p-5 rounded-3xl bg-[var(--brand-primary)] text-white">
-            <Trophy className="w-5 h-5 mb-2" />
-            <span className="text-xs opacity-80 uppercase block">Codeforces</span>
-            <span className="text-2xl font-black">{pStats.codeforces?.rating ?? '—'} Rating</span>
-            <span className="text-[10px] block opacity-90 mt-1 capitalize">Rank: {pStats.codeforces?.rank || 'N/A'}</span>
-            <span className="text-[10px] block opacity-90 mt-1">{pStats.codeforces?.isSelfReported ? 'Self-reported' : pStats.codeforces?.connected ? 'Public profile data' : 'No profile data'}</span>
-          </div>
         </div>
 
         {/* Topics */}
@@ -156,7 +154,7 @@ export default function PublicPassportPage() {
 
         <section className="mt-5 rounded-3xl border border-gray-100 bg-[var(--surface-muted)] p-6">
           <div className="flex items-end justify-between gap-3"><div><h2 className="text-xl font-black">Selected projects</h2><p className="mt-1 text-sm text-gray-500">Work, tools, and ideas {user.name} has shared.</p></div><span className="text-xs font-bold text-gray-400">{data.projects?.length||0}</span></div>
-          {data.projects?.length?<div className="mt-4 grid gap-3 sm:grid-cols-2">{data.projects.map(project=><article key={project.id} className="rounded-2xl border border-gray-100 bg-white p-4"><p className="text-[10px] font-bold uppercase text-[var(--brand-ink)]">{project.role||'Project'}</p><h3 className="mt-1 font-black">{project.title}</h3><p className="mt-1 text-xs text-gray-500">{project.summary}</p><div className="mt-3 flex flex-wrap gap-1.5">{(project.skills||[]).map(skill=><span key={skill} className="rounded-full bg-purple-50 px-2.5 py-1 text-[10px] font-bold text-purple-900">{skill}</span>)}</div><div className="mt-3 flex gap-3">{project.repo_url&&<a className="text-xs font-bold text-[var(--brand-ink)]" href={project.repo_url} target="_blank" rel="noreferrer">Code ↗</a>}{project.live_url&&<a className="text-xs font-bold text-[var(--brand-ink)]" href={project.live_url} target="_blank" rel="noreferrer">Live ↗</a>}</div></article>)}</div>:<p className="mt-4 text-sm text-gray-500">No public projects shared yet.</p>}
+          {data.projects?.length?<div className="mt-4 grid gap-3 sm:grid-cols-2">{data.projects.map(project=><article key={project.id} className="rounded-2xl border border-gray-100 bg-white p-4"><p className="text-[10px] font-bold uppercase text-[var(--brand-ink)]">{project.role||'Project'}</p><h3 className="mt-1 font-black">{project.title}</h3><p className="mt-1 text-xs text-gray-500">{project.summary}</p><p className="mt-2 text-xs font-bold">Project score {project.score ?? '—'}/100</p><div className="mt-3 flex flex-wrap gap-1.5">{(project.extracted_skills||project.skills||[]).map(skill=><span key={skill} className="rounded-full border border-gray-200 bg-[var(--surface-muted)] px-2.5 py-1 text-[10px] font-bold">{skill}</span>)}</div><div className="mt-3 flex gap-3">{project.repo_url&&<a className="text-xs font-bold text-[var(--brand-ink)]" href={project.repo_url} target="_blank" rel="noreferrer">Code ↗</a>}{project.live_url&&<a className="text-xs font-bold text-[var(--brand-ink)]" href={project.live_url} target="_blank" rel="noreferrer">Live ↗</a>}</div></article>)}</div>:<p className="mt-4 text-sm text-gray-500">No public projects shared yet.</p>}
         </section>
 
         <div className="mt-5 p-6 rounded-3xl bg-gradient-to-br from-[var(--brand-deep)] to-[var(--brand-strong)] text-white">

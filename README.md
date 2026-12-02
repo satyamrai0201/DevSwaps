@@ -9,11 +9,11 @@ DevSwap brings source-linked coding profiles, peer learning sessions, student pr
 - React, Vite, Tailwind CSS, Framer Motion, Recharts
 - Express, Socket.IO, Yjs, and Google Meet
 - Google Identity Services and Supabase Postgres
-- GitHub, LeetCode, and Codeforces public profile data
+- GitHub and LeetCode public profile data
 
 ## Local development
 
-1. Create a Supabase project. In the SQL Editor, run the migrations in order: [`202611290001_initial_schema.sql`](supabase/migrations/202611290001_initial_schema.sql), [`202611290002_google_direct_sessions.sql`](supabase/migrations/202611290002_google_direct_sessions.sql), [`202611300003_growth_and_projects.sql`](supabase/migrations/202611300003_growth_and_projects.sql), and [`202612010004_meet_and_interviews.sql`](supabase/migrations/202612010004_meet_and_interviews.sql). Skip migrations you already applied.
+1. Create a Supabase project. In the SQL Editor, run unapplied migrations in order from `supabase/migrations`, including the latest cleanup and project-scoring migration.
 2. In Google Cloud, create a Web application OAuth client. Add your local app origin `http://127.0.0.1:5173` and deployed frontend origin under **Authorized JavaScript origins**. This app signs in with Google's popup credential flow, so it does not use the old Supabase callback URL or need a Google client secret. In Supabase Authentication → Providers, disable Google; Supabase is now only the database.
 3. Copy `server/.env.example` to `server/.env`. Fill in the Supabase project URL, its server-only secret key, and your Google Client ID. Leave `FRONTEND_URL` as localhost for local development.
 4. Copy `client/.env.example` to `client/.env` and put the same Google Client ID in it. The Client ID is public; do not put a Google Client Secret in the client file.
@@ -64,11 +64,17 @@ Supabase remains the database service; it is not an additional app hosting platf
 
 ## Product areas
 
-- Skill Passport: platform sync, self-reported stats, topic strengths, and historical snapshots
+- Skill Passport: GitHub and LeetCode sync, project evidence, topic strengths, and historical snapshots
 - Peer matching: reciprocal topic coverage, level, and availability
 - Sessions: requests, private collaborative rooms, shared notes, and peer ratings
 - Recruiter workspace: public candidate filters, shortlists, and spreadsheet-safe CSV export
 - Realtime: authenticated Socket.IO notifications and participant-only Yjs sessions
+
+## Skill Score
+
+The scoring formula and named signal weights live in [`server/services/skillScoreService.js`](server/services/skillScoreService.js). GitHub, LeetCode, and portfolio projects receive independent scores using available evidence. Overall score uses the strongest source plus a small corroboration contribution from other connected sources, so connecting another source never reduces the score. Verified coverage and evidence confidence are separate indicators. After applying the latest schema migration, recalculate existing records with `cd server && npm run recompute:scores`.
+
+See [`docs/SKILL_SCORING.md`](docs/SKILL_SCORING.md) for the formula, project signals, migration, and score-recalculation steps. Apply the latest migration before deploying code that writes the new score, project, and confirmed-skill fields.
 
 ## Brand
 

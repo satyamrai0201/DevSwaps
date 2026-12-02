@@ -1,16 +1,17 @@
-const { getSupabase, mapProfile, throwIfError } = require('../services/supabase');
+const { getSupabase, mapProfile, throwIfError, isMissingColumn } = require('../services/supabase');
+const { recomputePortfolioEvidence } = require('../services/passportScoringService');
 
 function normalizeProfileHandle(value, platform) {
   const raw = String(value || '').trim();
   if (!raw) return '';
-  const domains = { github: ['github.com', 'www.github.com'], leetcode: ['leetcode.com', 'www.leetcode.com'], codeforces: ['codeforces.com', 'www.codeforces.com'] };
+  const domains = { github: ['github.com', 'www.github.com'], leetcode: ['leetcode.com', 'www.leetcode.com'] };
   let handle = raw;
-  if (/^https?:\/\//i.test(raw) || /^(?:www\.)?(?:github\.com|leetcode\.com|codeforces\.com)\//i.test(raw)) {
+  if (/^https?:\/\//i.test(raw) || /^(?:www\.)?(?:github\.com|leetcode\.com)\//i.test(raw)) {
     try {
       const url = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`);
       if (!domains[platform].includes(url.hostname.toLowerCase())) throw new Error();
       const parts = url.pathname.split('/').filter(Boolean);
-      handle = platform === 'leetcode' && parts[0]?.toLowerCase() === 'u' ? parts[1] : platform === 'codeforces' && parts[0]?.toLowerCase() === 'profile' ? parts[1] : parts[0];
+      handle = platform === 'leetcode' && parts[0]?.toLowerCase() === 'u' ? parts[1] : parts[0];
     } catch {
       const error = new Error(`Enter a ${platform} username or profile URL`);
       error.statusCode = 400;
@@ -19,8 +20,7 @@ function normalizeProfileHandle(value, platform) {
   }
   const patterns = {
     github: /^(?!-)[A-Za-z0-9-]{1,39}(?<!-)$/,
-    leetcode: /^[A-Za-z0-9_-]{1,50}$/,
-    codeforces: /^[A-Za-z0-9_.-]{1,50}$/
+    leetcode: /^[A-Za-z0-9_-]{1,50}$/
   };
   if (!handle || !patterns[platform].test(handle)) {
     const error = new Error(`The ${platform} username is not valid`);
@@ -51,14 +51,24 @@ async function updateMe(req, res) {
     if (body.handles && typeof body.handles === 'object') {
       updates.handles = {
         github: normalizeProfileHandle(body.handles.github ?? req.user.handles.github, 'github'),
-        leetcode: normalizeProfileHandle(body.handles.leetcode ?? req.user.handles.leetcode, 'leetcode'),
-        codeforces: normalizeProfileHandle(body.handles.codeforces ?? req.user.handles.codeforces, 'codeforces')
+        leetcode: normalizeProfileHandle(body.handles.leetcode ?? req.user.handles.leetcode, 'leetcode')
       };
     }
+    if (Array.isArray(body.confirmedSkills)) updates.confirmed_skills = [...new Set(body.confirmedSkills.map(value => String(value).trim().slice(0, 60)).filter(Boolean))].slice(0, 60);
     if (updates.grad_year && (!Number.isInteger(updates.grad_year) || updates.grad_year < 2000 || updates.grad_year > 2100)) {
       return res.status(400).json({ message: 'Graduation year is invalid' });
     }
-    const profile = throwIfError(await getSupabase().from('profiles').update(updates).eq('id', req.user._id).select('*').single());
+    const db = getSupabase();
+    let result = await db.from('profiles').update(updates).eq('id', req.user._id).select('*').single();
+    let scoringSchemaReady = true;
+    if (result.error && updates.confirmed_skills && isMissingColumn(result.error)) {
+      const compatibleUpdates = { ...updates };
+      delete compatibleUpdates.confirmed_skills;
+      result = await db.from('profiles').update(compatibleUpdates).eq('id', req.user._id).select('*').single();
+      scoringSchemaReady = false;
+    }
+    const profile = throwIfError(result);
+    if (scoringSchemaReady && profile.role === 'STUDENT' && (body.targetRoles !== undefined || body.confirmedSkills !== undefined)) await recomputePortfolioEvidence(profile.id);
     return res.json({ message: 'Profile updated successfully', user: mapProfile(profile) });
   } catch (error) {
     if (error.statusCode === 400) return res.status(400).json({ message: error.message });

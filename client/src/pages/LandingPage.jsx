@@ -101,7 +101,7 @@ export default function LandingPage() {
                 <Link to="/register?role=recruiter" className="inline-flex items-center justify-center rounded-xl border border-gray-200 bg-white px-6 py-3.5 text-sm font-bold text-[var(--color-ink)] transition hover:border-[var(--brand-primary)]">Find early-career talent</Link>
               </> : user ? <Link to={user.role === 'RECRUITER' ? '/recruiter' : '/matches'} className="inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--brand-primary)] px-6 py-3.5 text-sm font-bold text-white shadow-wollo-pop">{user.role === 'RECRUITER' ? 'Explore candidates' : 'Find a learning partner'} <ArrowUpRight className="h-4 w-4" /></Link> : null}
             </div>
-            <p className="mt-5 text-xs text-gray-500">GitHub · LeetCode · Codeforces · Peer sessions</p>
+            <p className="mt-5 text-xs text-gray-500">GitHub · LeetCode · Peer sessions</p>
           </motion.div>
 
           <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .55, delay: .08 }} className="relative mx-auto w-full max-w-[540px]">
@@ -114,8 +114,7 @@ export default function LandingPage() {
               <div className="mt-5 space-y-3">
                 {[
                   { name: 'GitHub', detail: 'Projects and public contribution signals', icon: <GitBranch className="h-5 w-5" />, tint: 'bg-[var(--brand-soft)] text-[var(--brand-ink)]' },
-                  { name: 'LeetCode', detail: 'Problem-solving practice and topic strengths', icon: <Code2 className="h-5 w-5" />, tint: 'bg-[var(--accent-soft)] text-[var(--warning)]' },
-                  { name: 'Codeforces', detail: 'Contest performance and problem history', icon: <Trophy className="h-5 w-5" />, tint: 'bg-[var(--surface-muted)] text-[var(--color-muted)]' }
+                  { name: 'LeetCode', detail: 'Problem-solving practice and topic strengths', icon: <Code2 className="h-5 w-5" />, tint: 'bg-[var(--accent-soft)] text-[var(--warning)]' }
                 ].map(source => <div key={source.name} className="flex items-center gap-3 rounded-2xl bg-[var(--surface-muted)] p-3.5">
                   <div className={`grid h-10 w-10 place-items-center rounded-xl ${source.tint}`}>{source.icon}</div>
                   <div className="min-w-0"><h3 className="text-sm font-bold text-[var(--color-ink)]">{source.name}</h3><p className="text-xs text-gray-500">{source.detail}</p></div>
@@ -199,7 +198,7 @@ export default function LandingPage() {
               <div>
                 <span className="text-xs font-extrabold uppercase tracking-wider text-gray-500">Mastery Heatmap</span>
                 <h3 className="text-2xl font-black text-[var(--color-ink)] mt-1">Topic Strength</h3>
-                <p className="text-xs text-gray-500 mt-1">Calculated from LeetCode tag frequency & Codeforces problem status.</p>
+              <p className="text-xs text-gray-500 mt-1">Calculated from connected profile data and project evidence.</p>
               </div>
 
               {/* Floating Rotated Pill Chips with gentle animations */}
@@ -404,38 +403,6 @@ export default function LandingPage() {
               </div>
             </motion.div>
 
-            {/* 03 Violet Tile: Codeforces (Low offset) */}
-            <motion.div
-              initial={{ opacity: 0, y: 30 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.5, delay: 0.3 }}
-              className="mt-8 md:mt-12 flex flex-col group cursor-pointer"
-            >
-              <div className="mb-3 px-2">
-                <span className="text-xs font-extrabold uppercase text-gray-400">03 / Contest Elo</span>
-                <h4 className="text-lg font-black text-[var(--color-ink)]">Show your contest rating</h4>
-              </div>
-              <div className="h-72 rounded-4xl bg-[var(--brand-primary)] p-6 text-white flex flex-col justify-between shadow-lg relative overflow-hidden transition-transform duration-300 group-hover:-translate-y-2">
-                <div className="flex justify-between items-start">
-                  <span className="text-5xl font-black tracking-tighter font-mono">03</span>
-                  <div className="w-10 h-10 rounded-2xl bg-white/20 backdrop-blur-md flex items-center justify-center">
-                    <Trophy className="w-5 h-5 text-white" />
-                  </div>
-                </div>
-
-                <div>
-                  <h3 className="text-2xl font-black mb-1">Codeforces</h3>
-                  <p className="text-xs text-white/90 font-medium">Contest rating, current rank, and solve count from your public profile.</p>
-                </div>
-
-                <div className="flex justify-end">
-                  <div className="w-9 h-9 rounded-full bg-white text-[var(--brand-ink)] flex items-center justify-center shadow-md group-hover:rotate-45 transition-transform">
-                    <ArrowUpRight className="w-5 h-5 font-bold" />
-                  </div>
-                </div>
-              </div>
-            </motion.div>
           </div>
         </section>
 
@@ -494,7 +461,7 @@ export default function LandingPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 max-w-6xl mx-auto">
             {[
-              { num: '01', title: 'Connect', desc: 'Link GitHub, LeetCode & Codeforces without passwords.', color: 'bg-[var(--surface-muted)]' },
+              { num: '01', title: 'Connect', desc: 'Link GitHub and LeetCode to your Skill Passport.', color: 'bg-[var(--surface-muted)]' },
               { num: '02', title: 'Build your Passport', desc: 'See your score and topic profile from connected or self-reported stats.', color: 'bg-[var(--accent)]' },
               { num: '03', title: 'Match', desc: 'See peers ranked by shared topics, complementary strengths, and availability.', color: 'bg-[var(--brand-strong)]' },
               { num: '04', title: 'Learn Live', desc: 'Meet face to face and work through code together in a shared session room.', color: 'bg-[var(--brand-primary)] text-white' },

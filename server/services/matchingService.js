@@ -49,6 +49,9 @@ async function findPeerMatches(currentUserId, filters = {}) {
   const myScore = currentPassport?.score || 0;
   const myStrong = currentPassport?.strong_topics || [];
   const myWeak = currentPassport?.weak_topics || [];
+  const myEvidence = currentPassport?.skill_suggestions || {};
+  const myTeachSkills = [...new Set([...(currentUser.confirmedSkills || []), ...(myEvidence.canTeach || []).map(item => item.skill)])];
+  const myLearnSkills = [...new Set([...(myEvidence.wantToLearn || []), ...myWeak])];
 
   const activeSessions = throwIfError(await db.from('session_requests')
     .select('from_user,to_user')
@@ -65,6 +68,14 @@ async function findPeerMatches(currentUserId, filters = {}) {
   const passports = throwIfError(await db.from('passports')
     .select('*').in('user_id', eligible.map(candidate => candidate.id)));
   const passportMap = new Map(passports.map(passport => [passport.user_id, passport]));
+  const projectRows = throwIfError(await db.from('student_projects').select('*').in('user_id', [currentUserId, ...eligible.map(candidate => candidate.id)]));
+  const projectMap = new Map();
+  projectRows.forEach(project => {
+    if (project.visibility !== 'public' && project.user_id !== currentUserId) return;
+    const list = projectMap.get(project.user_id) || [];
+    list.push(project);
+    projectMap.set(project.user_id, list);
+  });
 
   const results = eligible.map(candidateRow => {
     const candidate = mapProfile(candidateRow);
@@ -72,12 +83,18 @@ async function findPeerMatches(currentUserId, filters = {}) {
     const score = passport?.score ?? 0;
     const strong = passport?.strong_topics || [];
     const weak = passport?.weak_topics || [];
-    const complementaryTeach = getIntersection(myStrong, weak);
-    const complementaryLearn = getIntersection(strong, myWeak);
-    const sharedTopics = getIntersection(myStrong, strong);
-    const canTeach = complementaryTeach.length ? complementaryTeach : sharedTopics;
-    const canLearn = complementaryLearn.length ? complementaryLearn : sharedTopics;
-    const topicFit = complementaryTeach.length || complementaryLearn.length
+    const evidence = passport?.skill_suggestions || {};
+    const peerTeach = [...new Set([...(candidate.confirmedSkills || []), ...(evidence.canTeach || []).map(item => item.skill), ...(projectMap.get(candidate.id) || []).flatMap(project => project.extracted_skills || project.skills || [])])];
+    const peerLearn = [...new Set([...(evidence.wantToLearn || []), ...weak])];
+    const complementaryTeach = getIntersection(myTeachSkills, peerLearn);
+    const complementaryLearn = getIntersection(myLearnSkills, peerTeach);
+    const sharedTopics = getIntersection(myTeachSkills.length ? myTeachSkills : myStrong, peerTeach.length ? peerTeach : strong);
+    const canTeach = complementaryTeach.length ? complementaryTeach : getIntersection(myStrong, weak).length ? getIntersection(myStrong, weak) : sharedTopics;
+    const canLearn = complementaryLearn.length ? complementaryLearn : getIntersection(strong, myWeak).length ? getIntersection(strong, myWeak) : sharedTopics;
+    const relevantSkills = new Set([...canTeach, ...canLearn, ...sharedTopics].map(skill => String(skill).toLowerCase()));
+    const relevantProjects = (projectMap.get(candidate.id) || []).filter(project =>
+      getIntersection(project.extracted_skills || project.skills || [], [...relevantSkills]).length > 0);
+    const topicFit = complementaryTeach.length || complementaryLearn.length || getIntersection(myStrong, weak).length || getIntersection(strong, myWeak).length
       ? Math.min(1, (complementaryTeach.length + complementaryLearn.length) / Math.max(2, Math.min(myStrong.length + myWeak.length, strong.length + weak.length)))
       : sharedTopics.length ? Math.min(0.8, sharedTopics.length / 3) : 0.35;
     const hasComparableScores = myScore > 0 && score > 0;
@@ -106,7 +123,12 @@ async function findPeerMatches(currentUserId, filters = {}) {
         overlappingSlots: availability.overlappingSlots,
         levelFitPercent: hasComparableScores ? Math.round(levelFit * 100) : null,
         hasAvailability,
-        matchType: complementaryTeach.length || complementaryLearn.length ? 'skill exchange' : sharedTopics.length ? 'shared practice' : 'study partner'
+        matchType: complementaryTeach.length || complementaryLearn.length ? 'project-backed skill exchange' : sharedTopics.length ? 'shared practice' : 'study partner',
+        reasons: [...new Set([
+          ...complementaryTeach.map(skill => `You can teach ${skill}; they want to learn it`),
+          ...complementaryLearn.map(skill => `They can teach ${skill}; you want to learn it`),
+          ...(relevantProjects.length ? [`Built ${relevantProjects.length} project${relevantProjects.length === 1 ? '' : 's'} with relevant skills`] : [])
+        ])].slice(0, 3)
       }
     };
   });

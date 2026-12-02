@@ -50,11 +50,10 @@ async function googleSignIn(req, res) {
         throwIfError(await db.from('passports').insert({
           user_id: profile.id,
           score: 0,
-          sub_scores: { github: 0, leetcode: 0, codeforces: 0 },
+          sub_scores: { github: null, leetcode: null, projects: null },
           platform_stats: {
             github: { connected: false, username: '' },
-            leetcode: { connected: false, username: '' },
-            codeforces: { connected: false, handle: '' }
+            leetcode: { connected: false, username: '' }
           },
           strong_topics: [], weak_topics: [], topic_counts: topicCounts
         }));
@@ -88,6 +87,10 @@ async function getMe(req, res) {
       userId: passportRow.user_id,
       subScores: passportRow.sub_scores,
       platformStats: passportRow.platform_stats,
+      scoreBreakdown: passportRow.score_breakdown,
+      confidence: passportRow.score_breakdown?.confidence || 'Low',
+      verifiedCoverage: passportRow.score_breakdown?.verifiedCoverage || 0,
+      skillSuggestions: passportRow.skill_suggestions || { canTeach: [], wantToLearn: [], all: [] },
       strongTopics: passportRow.strong_topics,
       weakTopics: passportRow.weak_topics,
       topicCounts: passportRow.topic_counts,

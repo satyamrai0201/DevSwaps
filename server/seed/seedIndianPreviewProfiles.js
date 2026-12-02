@@ -27,7 +27,7 @@ async function seed() {
     company: '',
     avatar: '',
     bio: '[DEVSWAP_SAMPLE] Fictional local preview profile; not a real student account.',
-    handles: { github: '', leetcode: '', codeforces: '' },
+    handles: { github: '', leetcode: '' },
     availability: student.days.map(day => ({ day, start: '18:00', end: '22:00' })),
     target_roles: student.roles,
     badges: [],
@@ -38,11 +38,10 @@ async function seed() {
   const passports = students.map(student => ({
     user_id: student.id,
     score: student.score,
-    sub_scores: { github: 0, leetcode: 0, codeforces: 0 },
+    sub_scores: { github: null, leetcode: null, projects: null },
     platform_stats: {
       github: { connected: false, username: '' },
-      leetcode: { connected: false, username: '' },
-      codeforces: { connected: false, handle: '' }
+      leetcode: { connected: false, username: '' }
     },
     strong_topics: student.strong,
     weak_topics: student.weak,

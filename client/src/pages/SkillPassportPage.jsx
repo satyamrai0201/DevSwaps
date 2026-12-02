@@ -34,8 +34,8 @@ const ROLE_OPTIONS = ['Software Engineer','Frontend Engineer','Backend Engineer'
 
 const profileUrl = (platform, handle) => {
   if (!handle || handle === 'self-reported') return '';
-  const path = platform === 'github' ? handle : platform === 'leetcode' ? `u/${handle}` : `profile/${handle}`;
-  const host = platform === 'github' ? 'github.com' : platform === 'leetcode' ? 'leetcode.com' : 'codeforces.com';
+  const path = platform === 'github' ? handle : `u/${handle}`;
+  const host = platform === 'github' ? 'github.com' : 'leetcode.com';
   return `https://${host}/${path}`;
 };
 
@@ -52,6 +52,7 @@ function PlatformIdentity({ platform, stats }) {
 export default function SkillPassportPage() {
   const { user, updateUser } = useAuth();
   const [passport, setPassport] = useState(null);
+  const [passportError, setPassportError] = useState('');
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
   const [syncMessage, setSyncMessage] = useState(null);
@@ -63,13 +64,14 @@ export default function SkillPassportPage() {
   const [showProfileEditor, setShowProfileEditor] = useState(false);
   const [profileInput, setProfileInput] = useState({ name: user?.name || '', college: user?.college || '', gradYear: user?.gradYear || '', bio: user?.bio || '' });
   const [projectCount, setProjectCount] = useState(null);
+  const [confirmedSkillDraft, setConfirmedSkillDraft] = useState(user?.confirmedSkills || []);
+  const [skillSaveMessage, setSkillSaveMessage] = useState('');
 
   // Edit Handles State
   const [showHandleEditor, setShowHandleEditor] = useState(false);
   const [handlesInput, setHandlesInput] = useState({
     github: user?.handles?.github || '',
-    leetcode: user?.handles?.leetcode || '',
-    codeforces: user?.handles?.codeforces || ''
+    leetcode: user?.handles?.leetcode || ''
   });
   const [savingHandles, setSavingHandles] = useState(false);
 
@@ -80,8 +82,6 @@ export default function SkillPassportPage() {
     mediumSolved: 0,
     hardSolved: 0,
     contestRating: 0,
-    rating: 0,
-    solvedCount: 0,
     publicRepos: 0,
     starsReceived: 0,
   });
@@ -103,11 +103,12 @@ export default function SkillPassportPage() {
   };
 
   const fetchPassport = async () => {
+    setPassportError('');
     try {
       const res = await api.get('/passport/me');
       setPassport(res.data);
     } catch (err) {
-      console.error(err);
+      setPassportError(err.response?.data?.message || 'Your Skill Passport could not load. Try again.');
     } finally {
       setLoading(false);
     }
@@ -135,12 +136,21 @@ export default function SkillPassportPage() {
     if (user?.handles) {
       setHandlesInput({
         github: user.handles.github || '',
-        leetcode: user.handles.leetcode || '',
-        codeforces: user.handles.codeforces || ''
+        leetcode: user.handles.leetcode || ''
       });
     }
     setProfileInput({ name: user?.name || '', college: user?.college || '', gradYear: user?.gradYear || '', bio: user?.bio || '' });
+    setConfirmedSkillDraft(user?.confirmedSkills || []);
   }, [user]);
+
+  const saveConfirmedSkills = async () => {
+    setSkillSaveMessage('');
+    try {
+      const { data } = await api.put('/users/me', { confirmedSkills: confirmedSkillDraft });
+      updateUser(data.user);
+      setSkillSaveMessage('Confirmed skills saved.');
+    } catch (error) { setSkillSaveMessage(error.response?.data?.message || 'Could not save skills.'); }
+  };
 
   const handleSaveProfile = async (event) => {
     event.preventDefault();
@@ -256,7 +266,7 @@ export default function SkillPassportPage() {
   const pStats = passport?.platformStats || {};
   const strong = passport?.strongTopics || [];
   const weak = passport?.weakTopics || [];
-  const hasHandles = Boolean(user?.handles?.github || user?.handles?.leetcode || user?.handles?.codeforces);
+  const hasHandles = Boolean(user?.handles?.github || user?.handles?.leetcode);
 
   return (
     <div className="min-h-screen bg-[var(--surface-page)] p-2 sm:p-4 md:p-6 lg:p-8 flex flex-col justify-between">
@@ -282,6 +292,7 @@ export default function SkillPassportPage() {
               )}
             </div>
           )}
+          {passportError && <div role="alert" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"><span>{passportError}</span><button onClick={fetchPassport} className="rounded-lg border border-amber-300 px-3 py-2 text-xs font-bold">Retry</button></div>}
 
           {/* Connect Handles Drawer */}
           {showHandleEditor && (
@@ -320,17 +331,6 @@ export default function SkillPassportPage() {
                     value={handlesInput.leetcode}
                     onChange={e => setHandlesInput({ ...handlesInput, leetcode: e.target.value })}
                     placeholder="Username or profile URL"
-                    className="w-full px-3 py-2 rounded-xl bg-white border border-gray-200 text-xs font-mono"
-                  />
-                </div>
-
-                <div>
-                  <label className="text-[10px] font-black uppercase text-gray-500 block mb-1">Codeforces Handle</label>
-                  <input
-                    type="text"
-                    value={handlesInput.codeforces}
-                    onChange={e => setHandlesInput({ ...handlesInput, codeforces: e.target.value })}
-                    placeholder="Handle or profile URL"
                     className="w-full px-3 py-2 rounded-xl bg-white border border-gray-200 text-xs font-mono"
                   />
                 </div>
@@ -426,7 +426,7 @@ export default function SkillPassportPage() {
                   </span>
                   <h3 className="text-3xl font-black tracking-tight leading-tight">Composite Mastery</h3>
                   <p className="text-xs opacity-80 mt-1 max-w-[200px]">
-                    LeetCode 35% · Codeforces 35% · GitHub 30% (available profiles)
+                    Score reflects connected GitHub, LeetCode, and project evidence.
                   </p>
                   <div className="mt-4 text-xs font-bold">
                     Reputation: <span className="font-mono">{user?.reputation?.score || 0} ★</span> ({user?.reputation?.sessionCount || 0} sessions)
@@ -437,6 +437,13 @@ export default function SkillPassportPage() {
                   <ScoreRing score={passport?.score || 0} size={145} strokeWidth={12} color="var(--color-ink)" />
                 </div>
               </div>
+
+              <section className="rounded-3xl border border-gray-100 bg-[var(--surface-card)] p-5" aria-label="Skill score breakdown">
+                <div className="flex flex-wrap items-center justify-between gap-3"><h3 className="font-black">Evidence breakdown</h3><span className="rounded-full bg-[var(--brand-soft)] px-3 py-1 text-xs font-bold text-[var(--brand-ink)]">{passport?.confidence || 'Low'} confidence · {passport?.verifiedCoverage || 0}% coverage</span></div>
+                <div className="mt-4 grid gap-3 sm:grid-cols-3">{[['GitHub','github'],['LeetCode','leetcode'],['Projects','projects']].map(([label,key])=><div key={key} className="rounded-2xl bg-[var(--surface-muted)] p-3"><p className="text-xs text-gray-500">{label}</p><p className="mt-1 text-xl font-black">{passport?.subScores?.[key] == null ? '—' : `${passport.subScores[key]}/100`}</p><div className="mt-2 h-1.5 overflow-hidden rounded-full bg-gray-200"><div className="h-full rounded-full bg-[var(--brand-primary)]" style={{width:`${passport?.subScores?.[key] ?? 0}%`}}/></div></div>)}</div>
+                <p className="mt-3 text-[11px] leading-5 text-gray-500">A provisional score uses connected evidence only. Additional sources add confidence and can only maintain or raise your score.</p>
+                {(passport?.scoreBreakdown?.projects || []).length > 0 && <details className="mt-3"><summary className="cursor-pointer text-xs font-bold text-[var(--brand-ink)]">Project-by-project evidence ({passport.scoreBreakdown.projects.length})</summary><div className="mt-3 space-y-2">{passport.scoreBreakdown.projects.map((project,index)=><div key={`${project.repoUrl||project.id||project.name||index}`} className="rounded-xl border border-gray-100 bg-[var(--surface-muted)] p-3"><div className="flex items-center justify-between gap-3"><span className="truncate text-xs font-bold">{project.title||project.name||'Project'}</span><span className="shrink-0 text-xs font-black">{project.score}/100</span></div><p className="mt-1 text-[10px] leading-4 text-gray-500">{project.why?.length ? project.why.join(' · ') : 'Add a clear description, stack, README, demo, or recent commits to strengthen this evidence.'}</p></div>)}</div></details>}
+              </section>
 
               {/* Strong & Weak Topics Card */}
               <div className="rounded-4xl bg-[var(--surface-muted)] p-8 border border-gray-100">
@@ -505,7 +512,7 @@ export default function SkillPassportPage() {
                   <div className="flex items-center justify-between">
                     <GitBranch className="w-6 h-6 text-white" />
                     <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/20">
-                      Score {passport?.subScores?.github || 0}
+                      Score {passport?.subScores?.github == null ? '—' : passport.subScores.github}
                     </span>
                   </div>
                   <div>
@@ -530,7 +537,7 @@ export default function SkillPassportPage() {
                   <div className="flex items-center justify-between">
                     <Code2 className="w-6 h-6 text-black" />
                     <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-black/10">
-                      Score {passport?.subScores?.leetcode || 0}
+                      Score {passport?.subScores?.leetcode == null ? '—' : passport.subScores.leetcode}
                     </span>
                   </div>
                   <div>
@@ -552,32 +559,6 @@ export default function SkillPassportPage() {
                   </div>
                 </div>
 
-                {/* 03 Violet Tile: Codeforces */}
-                <div className="p-6 rounded-4xl bg-[var(--brand-primary)] text-white flex flex-col justify-between shadow-md relative overflow-hidden h-56">
-                  <div className="flex items-center justify-between">
-                    <Trophy className="w-6 h-6 text-white" />
-                    <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/20">
-                      Score {passport?.subScores?.codeforces || 0}
-                    </span>
-                  </div>
-                  <div>
-                    <h4 className="text-xl font-black">Codeforces</h4>
-                    <p className="text-xs opacity-90 font-mono mt-0.5 truncate">
-                      <PlatformIdentity platform="codeforces" stats={pStats.codeforces} />
-                    </p>
-                  </div>
-                  <div className="text-xs font-semibold space-y-0.5 pt-2 border-t border-white/20">
-                    {pStats.codeforces?.connected ? (
-                      <>
-                        <div>Rating: {pStats.codeforces?.rating || 0}</div>
-                        <div className="capitalize truncate">Rank: {pStats.codeforces?.rank || 'Unrated'}</div>
-                        <div>{pStats.codeforces?.isSelfReported ? 'Self-reported' : `Unique solves in latest ${pStats.codeforces?.solvedCountWindow || 200} submissions`}</div>
-                      </>
-                    ) : (
-                      <div className="text-[11px] opacity-80">Add CF handle for contest rating</div>
-                    )}
-                  </div>
-                </div>
               </div>
 
               {/* Growth History Line Chart */}
@@ -666,6 +647,11 @@ export default function SkillPassportPage() {
           <div className="mt-6 rounded-3xl border border-purple-100 bg-purple-50/70 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 dark:border-purple-300/20 dark:bg-purple-400/10">
             <div className="flex items-start gap-3"><div className="grid h-10 w-10 place-items-center rounded-xl bg-white text-[var(--brand-ink)] dark:bg-slate-900"><FolderKanban className="w-5 h-5"/></div><div><h2 className="font-black">{projectCount===0?'Add your first project':'Your project portfolio'}</h2><p className="mt-1 text-xs text-gray-600 dark:text-slate-300">{projectCount===0?'Show recruiters what you can build to unlock project opportunities.':`${projectCount ?? 0} project${projectCount===1?'':'s'} in your portfolio.`}</p></div></div><Link to="/projects" className="rounded-xl bg-[var(--brand-primary)] px-4 py-2.5 text-center text-xs font-bold text-white">{projectCount===0?'Add a project':'Manage projects'}</Link>
           </div>
+          <section className="mt-4 rounded-3xl border border-gray-100 bg-[var(--surface-card)] p-5 sm:p-6">
+            <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="font-black">Project-backed skills</h2><p className="mt-1 text-xs text-gray-500">Confirm the skills you want peers to see and use for matching.</p></div><button onClick={saveConfirmedSkills} className="rounded-xl bg-[var(--brand-primary)] px-4 py-2 text-xs font-bold text-white">Save skills</button></div>
+            <div className="mt-4 grid gap-4 sm:grid-cols-2"><div><p className="text-[10px] font-extrabold uppercase tracking-wide text-gray-500">Can teach</p><div className="mt-2 flex flex-wrap gap-2">{(passport?.skillSuggestions?.canTeach || []).map(({skill,evidenceCount})=><label key={skill} className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-gray-200 bg-[var(--surface-muted)] px-3 py-2 text-xs font-bold"><input type="checkbox" checked={confirmedSkillDraft.includes(skill)} onChange={event=>setConfirmedSkillDraft(current=>event.target.checked?[...new Set([...current,skill])]:current.filter(item=>item!==skill))}/>{skill}<span className="text-[10px] font-medium text-gray-500">{evidenceCount} projects</span></label>)}{!(passport?.skillSuggestions?.canTeach || []).length&&<p className="text-xs text-gray-500">Add projects using the same skills to build teaching evidence.</p>}</div></div><div><p className="text-[10px] font-extrabold uppercase tracking-wide text-gray-500">Want to learn</p><div className="mt-2 flex flex-wrap gap-2">{(passport?.skillSuggestions?.wantToLearn || []).map(skill=><span key={skill} className="rounded-full border border-gray-200 bg-[var(--surface-muted)] px-3 py-2 text-xs font-semibold">{skill}</span>)}{!(passport?.skillSuggestions?.wantToLearn || []).length&&<p className="text-xs text-gray-500">Add target roles in Profile & settings to see skill gaps.</p>}</div></div></div>
+            {skillSaveMessage&&<p role="status" className="mt-3 text-xs text-gray-600">{skillSaveMessage}</p>}
+          </section>
           <div className="mt-4"><LearningStreakCard/></div>
         </div>
       </main>
@@ -676,11 +662,11 @@ export default function SkillPassportPage() {
           <div className="bg-white rounded-4xl max-w-lg w-full p-6 sm:p-8 shadow-2xl border border-gray-100">
             <h3 className="text-2xl font-black text-[var(--color-ink)]">Enter Stats Manually</h3>
             <p className="text-xs text-gray-500 mt-1 mb-6">
-              If LeetCode or Codeforces public rate limits temporarily block automated sync, update your counts here. It will be marked as self-reported on your passport.
+              If a public platform temporarily blocks automated sync, enter your counts here. They will be marked as self-reported.
             </p>
 
             <div className="flex bg-[var(--surface-muted)] p-1 rounded-2xl mb-5">
-              {['leetcode', 'codeforces', 'github'].map(p => (
+              {['leetcode', 'github'].map(p => (
                 <button
                   key={p}
                   type="button"
@@ -736,28 +722,6 @@ export default function SkillPassportPage() {
                 </div>
               )}
 
-              {selfReportPlatform === 'codeforces' && (
-                <div className="grid grid-cols-2 gap-3 text-xs">
-                  <div>
-                    <label className="font-bold text-gray-700 block mb-1">Rating</label>
-                    <input
-                      type="number"
-                      value={selfReportForm.rating}
-                      onChange={e => setSelfReportForm({ ...selfReportForm, rating: Number(e.target.value) })}
-                      className="w-full p-2.5 rounded-xl bg-gray-50 border border-gray-200"
-                    />
-                  </div>
-                  <div>
-                    <label className="font-bold text-gray-700 block mb-1">Solved Problems</label>
-                    <input
-                      type="number"
-                      value={selfReportForm.solvedCount}
-                      onChange={e => setSelfReportForm({ ...selfReportForm, solvedCount: Number(e.target.value) })}
-                      className="w-full p-2.5 rounded-xl bg-gray-50 border border-gray-200"
-                    />
-                  </div>
-                </div>
-              )}
 
               {selfReportPlatform === 'github' && (
                 <div className="grid grid-cols-2 gap-3 text-xs">
@@ -901,13 +865,6 @@ export default function SkillPassportPage() {
                     value={handlesInput.leetcode}
                     onChange={e => setHandlesInput({ ...handlesInput, leetcode: e.target.value })}
                     placeholder="LeetCode username (e.g. neetcode)"
-                    className="w-full p-2.5 rounded-xl bg-[var(--surface-muted)] border border-gray-200 text-xs font-mono"
-                  />
-                  <input
-                    type="text"
-                    value={handlesInput.codeforces}
-                    onChange={e => setHandlesInput({ ...handlesInput, codeforces: e.target.value })}
-                    placeholder="Codeforces handle (e.g. tourist)"
                     className="w-full p-2.5 rounded-xl bg-[var(--surface-muted)] border border-gray-200 text-xs font-mono"
                   />
                 </div>
